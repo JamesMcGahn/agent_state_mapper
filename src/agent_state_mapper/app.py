@@ -48,7 +48,7 @@ from .services.provider import (
 )
 
 from .services.state_mapping import StateMappingAnalyzer, StateMappingSheetService
-from .db import SQLConnectionManager
+from .db import SQLConnectionManager, MariaDBConnectionManager
 from .models.intra import TenantSelection
 from .errors import TenantSelectionError
 from .errors.db import DBConnectionError
@@ -89,6 +89,7 @@ class App:
         self._user_tenant_selection: TenantSelection | None = None
 
         self._sql_conn_manager = SQLConnectionManager(self.cli)
+        self._mariadb_conn_manager = MariaDBConnectionManager(self.cli)
         # -----SERVICES-----
         # -----TENANT-------
         self._tenant_dal = TenantDAL()

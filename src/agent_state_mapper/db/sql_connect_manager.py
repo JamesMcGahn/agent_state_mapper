@@ -3,13 +3,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from mssql_python import Cursor
+
     from ..cli import CLI
     from ..models.db import DBSettings
 
 from mssql_python import connect, Error as SQLERROR, OperationalError
 from ..errors.db import DBConnectionError
 from .db_connect import DBConnect
+from mssql_python import Cursor
 
 
 class SQLConnectionManager(DBConnect[Cursor]):
