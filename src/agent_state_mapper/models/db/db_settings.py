@@ -5,5 +5,5 @@ from dataclasses import dataclass, field
 class DBSettings:
     server: str
     database: str
-    username: str = field(repr=False)
+    user_name: str = field(repr=False)
     password: str = field(repr=False)

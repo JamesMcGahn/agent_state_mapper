@@ -12,4 +12,51 @@
 - [x] Add keyword-based AUX inference.
 - [x] Implement provider base states mapping
 - [x] Implement observed unmatched states
-- [ ] Generate the Excel report with mapping sources and review flags.
+- [x] Generate the Excel report with mapping sources and review flags.
+
+## Database Connector Refactor
+
+- [x] Define the small `DBConnect` abstract interface: `connect(settings)`, `disconnect()`, `fetch_all()`, and `fetch_one()`.
+- [x] Define a shared `DBSettings` dataclass for resolved connection details; keep platform-specific `Node`, namespace, and `DB_NAME` choices outside the connector interface.
+- [x] Agree on fetch return shapes, behavior when disconnected, and connection error handling for both implementations.
+- [x] Adapt `SQLConnectionManager` to inherit `DBConnect`, keeping fetch implementations and cursor cleanup in the concrete connector.
+- [x] Build `DBSettings` in the calling service from the selected node and database role; keep connector construction and injection in `App`.
+- [x] Update service, query worker, and DAL dependencies to use the shared interface where appropriate.
+- [x] Verify existing SQL Server workflows still work before adding the MariaDB implementation.
+
+## Platform Configuration: Nodes and Namespaces
+
+- [ ] Keep existing-platform nodes and V11 namespaces as separate configuration models and collections.
+- [ ] Confirm whether each V11 namespace has its own database or shares a database with other namespaces and requires a query filter.
+- [ ] Decide whether namespaces contain connection details or reference a separate database configuration based on that relationship.
+- [ ] Make the nodes section optional so V11-only use does not require existing-platform configuration; likewise allow existing-platform-only use.
+- [ ] Separate parsing and validation for nodes and namespaces; distinguish absent optional configuration from malformed entries.
+- [ ] Generate an app settings template in the config folder with empty sections or commented examples instead of populated default nodes.
+- [ ] Validate required platform configuration when a workflow is selected; require both platforms for a comparison.
+
+## Optional Credentials and CLI Prompts
+
+- [ ] Allow credentials to be omitted from app settings without rejecting an otherwise valid connection configuration.
+- [ ] Resolve credentials after the user selects a node or namespace: use saved values and prompt only for missing values.
+- [ ] Support shared credentials for existing-platform nodes and separately scoped credentials for MariaDB connections.
+- [ ] Hide password input and avoid exposing credentials in logs or dataclass representations.
+- [ ] Keep prompted credentials in memory for the session, scoped to the appropriate connection; persist only when explicitly requested.
+- [ ] Keep file loading and CLI prompts outside connectors; pass complete resolved `DBSettings` to `connect()`.
+- [ ] Check saved, partially configured, and entirely missing credentials, plus prompt cancellation and failed authentication behavior.
+
+## MariaDB Connector and V11 Data Access
+
+- [ ] Select the MariaDB driver and confirm required connection options, including port and TLS settings.
+- [ ] Implement the MariaDB connector against `DBConnect`, with its own connection state, fetch methods, and cursor cleanup.
+- [ ] Add V11 services and DAL queries for the namespace schema, using the driver's parameter syntax.
+- [ ] Keep platform-specific SQL in separate DALs; do not assume existing SQL Server queries can run against MariaDB.
+- [ ] Verify both connectors can operate independently and disconnecting one does not affect the other.
+- [ ] Check parameter passing, empty results, query failures, cursor cleanup, and connection failures.
+
+## Cross-Version Configuration Comparison
+
+- [ ] Define which configuration fields to compare and how existing-platform tenants/providers map to V11 namespaces/providers.
+- [ ] Define a common configuration model and translate each platform's query results into it.
+- [ ] Build a workflow that selects both platform targets and retrieves their configurations through the appropriate services.
+- [ ] Implement comparison logic over the common model, including missing entries and changed values.
+- [ ] Decide how to present comparison results and verify them with known matching and differing configurations.

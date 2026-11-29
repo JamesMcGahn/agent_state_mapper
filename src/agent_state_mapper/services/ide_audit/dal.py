@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ...db import SQLConnectionManager
+    from ...db import DBConnect
 import re
 
 
@@ -11,7 +11,7 @@ class TenantIDEAuditDAL:
 
     def fetch_user_ide_versions(
         self,
-        db: SQLConnectionManager,
+        db: DBConnect,
         tenant_id: int,
         tenant_db: str,
         query_period: int = 30,

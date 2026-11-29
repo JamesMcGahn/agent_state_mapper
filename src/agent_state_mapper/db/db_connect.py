@@ -31,7 +31,7 @@ class DBConnect(ABC, Generic[CursorT]):
     @abstractmethod
     def fetch_all(
         self, query, params: tuple[Any, ...] | None = None
-    ) -> tuple[Any, ...] | None:
+    ) -> list[tuple[Any, ...]]:
         pass
 
     @abstractmethod

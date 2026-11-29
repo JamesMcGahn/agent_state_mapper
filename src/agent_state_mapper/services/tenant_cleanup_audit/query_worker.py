@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .dal import TenantCleanupAuditDAL
-    from ...db import SQLConnectionManager
+    from ...db import DBConnect
     from ...cli import CLI
 
 from ...models.intra import (
@@ -23,33 +23,27 @@ class TenantCleanupAuditQueryWorker:
         self.cli = cli
         self.dal = dal
 
-    def not_inuse_user_filters(
-        self, db: SQLConnectionManager, tenant: Tenant
-    ) -> list[UserFilter]:
+    def not_inuse_user_filters(self, db: DBConnect, tenant: Tenant) -> list[UserFilter]:
         user_filters = []
         for name in self.dal.fetch_not_inuse_user_filters(db, tenant.tenant_id):
             user_filters.append(UserFilter(name=name))
         return user_filters
 
-    def not_inuse_task_filters(
-        self, db: SQLConnectionManager, tenant: Tenant
-    ) -> list[TaskFilter]:
+    def not_inuse_task_filters(self, db: DBConnect, tenant: Tenant) -> list[TaskFilter]:
         task_filters = []
         for name in self.dal.fetch_not_inuse_task_filters(db, tenant.tenant_id):
             task_filters.append(TaskFilter(name=name))
         return task_filters
 
     def not_inuse_custom_attributes(
-        self, db: SQLConnectionManager, tenant: Tenant
+        self, db: DBConnect, tenant: Tenant
     ) -> list[CustomAttribute]:
         attributes = []
         for name in self.dal.fetch_not_inuse_custom_attributes(db, tenant.tenant_id):
             attributes.append(CustomAttribute(name=name))
         return attributes
 
-    def paused_rules(
-        self, db: SQLConnectionManager, tenant: Tenant
-    ) -> list[PausedRule]:
+    def paused_rules(self, db: DBConnect, tenant: Tenant) -> list[PausedRule]:
         attributes = []
         for name, time in self.dal.fetch_paused_rules(db, tenant.tenant_id):
 
@@ -57,7 +51,7 @@ class TenantCleanupAuditQueryWorker:
         return attributes
 
     def assignment_filters(
-        self, db: SQLConnectionManager, tenant: Tenant
+        self, db: DBConnect, tenant: Tenant
     ) -> list[AssignmentFilter]:
         assignment_filters = []
         for (

@@ -1,27 +1,28 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from ..models.intra import Node
-    from ..enums import DB_NAME
     from mssql_python import Cursor
     from ..cli import CLI
+    from ..models.db import DBSettings
 
 from mssql_python import connect, Error as SQLERROR, OperationalError
 from ..errors.db import DBConnectionError
+from .db_connect import DBConnect
 
 
-class SQLConnectionManager:
+class SQLConnectionManager(DBConnect):
     def __init__(self, cli: CLI):
-        self._cli = cli
+        super().__init__(cli)
         self.connection = None
 
-    def connect(self, node: Node, db_name: DB_NAME):
-        db_name = getattr(node, db_name)
-        if db_name is None or not db_name:
-            raise ValueError(f"{node.name} is missing the db name for {db_name}.")
-        SQL_CONNECTION_STRING = f"Server={node.db_server};Database={db_name};UID={node.db_user_name};PWD={node.db_password};Encrypt=yes;TrustServerCertificate=yes"
+    def connect(self, settings: DBSettings):
+        server = settings.server
+        user_name = settings.user_name
+        password = settings.password
+        database = settings.database
+        SQL_CONNECTION_STRING = f"Server={server};Database={database};UID={user_name};PWD={password};Encrypt=yes;TrustServerCertificate=yes"
 
         try:
             if self.connection is not None:
@@ -30,7 +31,7 @@ class SQLConnectionManager:
             self.connection = connect(SQL_CONNECTION_STRING)
         except OperationalError as e:
             if "Client unable to establish connection" in str(e):
-                message = f"Could not connect to SQL Server for {node.name}. If you're off-network, check your VPN connection."
+                message = f"Could not connect to SQL Server for {server}. If you're off-network, check your VPN connection."
                 self._cli.print_error(message)
                 raise DBConnectionError(message) from e
 
@@ -68,7 +69,9 @@ class SQLConnectionManager:
             self.connection.close()
             self.connection = None
 
-    def fetch_all(self, query, params=None):
+    def fetch_all(
+        self, query, params: tuple[Any, ...] | None = None
+    ) -> list[tuple[Any, ...]]:
         """
         Execute a query and return all results.
 
@@ -79,11 +82,13 @@ class SQLConnectionManager:
         cursor = self.execute_query(query, params)
         try:
 
-            return cursor.fetchall() if cursor else []
+            return [tuple(row) for row in cursor.fetchall()]
         finally:
             self.clean_up_cursor(cursor)
 
-    def fetch_one(self, query, params=None):
+    def fetch_one(
+        self, query, params: tuple[Any, ...] | None = None
+    ) -> tuple[Any, ...] | None:
         """
         Execute a query and return a single result.
 
@@ -93,6 +98,7 @@ class SQLConnectionManager:
         """
         cursor = self.execute_query(query, params)
         try:
-            return cursor.fetchone() if cursor else None
+            row = cursor.fetchone()
+            return tuple(row) if row is not None else None
         finally:
             self.clean_up_cursor(cursor)

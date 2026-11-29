@@ -3,12 +3,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ...db import SQLConnectionManager
+    from ...db import DBConnect
 
 
 class TenantDAL:
 
-    def fetch_tenant_rows(self, db: SQLConnectionManager):
+    def fetch_tenant_rows(self, db: DBConnect):
 
         TENANT_QUERY = """
         SELECT name, tenant_id as id

@@ -1,3 +1,3 @@
 from .db_settings import DBSettings
 
-__all__ = [DBSettings]
+__all__ = ["DBSettings"]

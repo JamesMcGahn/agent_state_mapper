@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .dal import ProviderDAL
-    from ...db import SQLConnectionManager
+    from ...db import DBConnect
     from ...cli import CLI
     from ...models.intra import TenantSelection
 
@@ -19,7 +19,7 @@ class ProviderQueryWorker:
         self.dal = dal
 
     def acd_providers(
-        self, db: SQLConnectionManager, tenant_selection: TenantSelection
+        self, db: DBConnect, tenant_selection: TenantSelection
     ) -> list[Provider]:
         acd_providers = []
         tenant = tenant_selection.tenant
@@ -40,7 +40,7 @@ class ProviderQueryWorker:
         return acd_providers
 
     def intra_call_provider(
-        self, db: SQLConnectionManager, tenant_selection: TenantSelection
+        self, db: DBConnect, tenant_selection: TenantSelection
     ) -> Provider | None:
         intra_call_provider = None
         tenant = tenant_selection.tenant
@@ -62,7 +62,7 @@ class ProviderQueryWorker:
 
     def fetch_intra_call_provider_state_config(
         self,
-        db: SQLConnectionManager,
+        db: DBConnect,
         tenant_selection: TenantSelection,
         intra_call_provider: Provider,
     ) -> list[State]:
