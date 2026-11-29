@@ -12,7 +12,7 @@ from ..errors.db import DBConnectionError
 from .db_connect import DBConnect
 
 
-class SQLConnectionManager(DBConnect):
+class SQLConnectionManager(DBConnect[Cursor]):
     def __init__(self, cli: CLI):
         super().__init__(cli)
         self.connection = None
