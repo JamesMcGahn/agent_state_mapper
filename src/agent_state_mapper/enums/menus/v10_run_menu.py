@@ -1,7 +1,7 @@
 from enum import StrEnum
 
 
-class RUN_MENU(StrEnum):
+class V10_RUN_MENU(StrEnum):
     CHANGE_TENANT = "CHANGE TENANT"
     CLEANUP_QUERIES = "CLEANUP QUERIES"
     TENANT_IDE_VERSIONS = "IDE VERSIONS"

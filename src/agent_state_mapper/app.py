@@ -1,17 +1,12 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from .models.network import AccessToken
-
 from .services.config import AppConfig, ConfigService, StateConfig
 from .cli import CLI
 
 
 from requests import Session
 from .services.network import NetworkClient, NetworkThrottle
-from .enums import RUN_MENU
+from .enums.menus import V10_RUN_MENU, MAIN_RUN_MENU
 import sys
 from .workflows import (
     Workflow,
@@ -74,18 +69,8 @@ class App:
         self._http_session = Session()
         self._network_throttle = NetworkThrottle(self.cli)
         self._network_client = NetworkClient(self._http_session)
-
-        # self._gen_api = GenesysAPI(
-        #     self._network_client, self._network_throttle, self.cli
-        # )
         self.prompts = Prompts(self.cli)
-        # self.activity_code_analyzer = ActivityCodeAnalyze(self.cli)
-        # self.activity_code_reports = AnalyzeSheetService(self.cli)
-        # self.raw_payload_writer = RawPlayloadService(self.cli)
 
-        self._gen_token: AccessToken | None = None
-        # self._region: Region | None = None
-        # self._client_creds: ClientCredentials | None = None
         self._user_tenant_selection: TenantSelection | None = None
 
         self._sql_conn_manager = SQLConnectionManager(self.cli)
@@ -176,29 +161,49 @@ class App:
     def run(self):
         self.start_up()
         while True:
-            choice = self.prompts.welcome_menu()
-            if choice == RUN_MENU.QUIT:
+            choice = self.prompts.welcome_main_menu()
+            if choice == V10_RUN_MENU.QUIT:
                 sys.exit(0)
-            elif choice == RUN_MENU.CHANGE_TENANT:
-                self.prompt_user_for_tenant()
             else:
                 self.run_choice(choice)
 
-    def run_choice(self, choice: RUN_MENU):
-        workflows: dict[RUN_MENU, Workflow] = {
-            RUN_MENU.CLEANUP_QUERIES: TenantCleanUpAuditFlow(
+    def run_v10(self):
+        self._config_service.load_state_configs()
+        self.cli.print_warn("STATE MAPPING MUST BE RAN ON AWS RDP!")
+        self.prompt_user_for_tenant()
+        while True:
+            choice = self.prompts.welcome_v10_menu()
+            if choice == V10_RUN_MENU.QUIT:
+                sys.exit(0)
+            elif choice == V10_RUN_MENU.CHANGE_TENANT:
+                self.prompt_user_for_tenant()
+            else:
+                self.run_v10_choice(choice)
+
+    def run_choice(self, choice: MAIN_RUN_MENU):
+        if choice == MAIN_RUN_MENU.BEFORE_MIGRATION:
+            self.run_v10()
+        elif choice == MAIN_RUN_MENU.AFTER_MIGRATION:
+            self.cli.print_warn("V11 path currently unavailable.")
+            return
+        else:
+            return
+
+    def run_v10_choice(self, choice: V10_RUN_MENU):
+        workflows: dict[V10_RUN_MENU, Workflow] = {
+            V10_RUN_MENU.CLEANUP_QUERIES: TenantCleanUpAuditFlow(
                 cli=self.cli,
                 tenant_audit_service=self._tenant_cua_service,
                 tenant_selection=self.user_tenant_selection,
                 reports=self._tenant_cua_sheet_service,
             ),
-            RUN_MENU.TENANT_IDE_VERSIONS: TenantIDEAuditFlow(
+            V10_RUN_MENU.TENANT_IDE_VERSIONS: TenantIDEAuditFlow(
                 cli=self.cli,
                 tenant_ide_audit_service=self._tenant_idea_service,
                 tenant_selection=self.user_tenant_selection,
                 reports=self._tenant_idea_sheet_service,
             ),
-            RUN_MENU.STATE_MAPPING: TenantACDMappingFlow(
+            V10_RUN_MENU.STATE_MAPPING: TenantACDMappingFlow(
                 cli=self.cli,
                 provider_service=self._provider_service,
                 tenant_selection=self.user_tenant_selection,
@@ -249,7 +254,4 @@ class App:
 
     def start_up(self):
         self._config_service.load_application_config()
-        self._config_service.load_state_configs()
         self.prompts.welcome_message()
-        self.cli.print_warn("STATE MAPPING MUST BE RAN ON AWS RDP!")
-        self.prompt_user_for_tenant()

@@ -1,0 +1,7 @@
+from enum import StrEnum
+
+
+class MAIN_RUN_MENU(StrEnum):
+    BEFORE_MIGRATION = "BEFORE MIGRATION"
+    AFTER_MIGRATION = "AFTER MIGRATION"
+    QUIT = "QUIT"

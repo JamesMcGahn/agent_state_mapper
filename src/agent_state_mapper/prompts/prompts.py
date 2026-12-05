@@ -1,5 +1,5 @@
 from ..cli import CLI
-from ..enums import RUN_MENU
+from ..enums.menus import MAIN_RUN_MENU, V10_RUN_MENU
 
 from ..models.intra import Node, Tenant
 from questionary import Choice
@@ -17,11 +17,17 @@ class Prompts:
         )
         self.cli.print_color("-----------------------------------------------", "green")
 
-    def welcome_menu(self) -> RUN_MENU:
-        choice = self.cli.select("Select : ", [code.value for code in RUN_MENU])
+    def welcome_main_menu(self) -> MAIN_RUN_MENU:
+        choice = self.cli.select("Select : ", [code.value for code in MAIN_RUN_MENU])
         if choice is None:
             raise KeyboardInterrupt
-        return RUN_MENU(choice)
+        return MAIN_RUN_MENU(choice)
+
+    def welcome_v10_menu(self) -> V10_RUN_MENU:
+        choice = self.cli.select("Select : ", [code.value for code in V10_RUN_MENU])
+        if choice is None:
+            raise KeyboardInterrupt
+        return V10_RUN_MENU(choice)
 
     def enter_client_id(self) -> str:
         return self.cli.text_input("Enter the Client ID: ")
