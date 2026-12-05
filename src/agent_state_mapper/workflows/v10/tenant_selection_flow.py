@@ -3,18 +3,17 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..cli import CLI
+    from ...cli import CLI
 
-    from ..prompts import Prompts
-    from ..services.config import ConfigService
-    from ..services.tenant import TenantService
+    from ...prompts import Prompts
+    from ...services.config import ConfigService
+    from ...services.tenant import TenantService
+
+from ...models.intra import TenantSelection
+from ...errors import TenantSelectionError
 
 
-from ..models.intra import TenantSelection
-from ..errors import TenantSelectionError
-
-
-class TenantSelectionFlow:
+class V10TenantSelectionFlow:
 
     def __init__(
         self,

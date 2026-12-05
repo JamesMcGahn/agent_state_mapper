@@ -3,21 +3,19 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..cli import CLI
-    from ..models.intra import Provider
-    from ..services.provider import ProviderResolver
-    from ..models.intra import StateResult
-    from ..services.state_mapping import StateMappingAnalyzer, StateMappingSheetService
+    from ...cli import CLI
+    from ...models.intra import Provider
+    from ...services.provider import ProviderResolver
+    from ...models.intra import StateResult
+    from ...services.state_mapping import StateMappingAnalyzer, StateMappingSheetService
 
 
-from ..models.intra import TenantSelection
-from ..errors import TenantSelectionError
+from ...models.intra import TenantSelection
 
-
-from ..services.provider import ProviderService
-from ..services.elk import ELKService
-from ..models.states import ProviderAnalysis
-from ..errors import UnresolvedProviderError
+from ...services.provider import ProviderService
+from ...services.elk import ELKService
+from ...models.states import ProviderAnalysis
+from ...errors import UnresolvedProviderError
 
 
 class TenantACDMappingFlow:
@@ -26,7 +24,6 @@ class TenantACDMappingFlow:
         self,
         cli: CLI,
         provider_service: ProviderService,
-        tenant_selection: TenantSelection,
         elk_service: ELKService,
         provider_resolver: ProviderResolver,
         state_mapping_analyzer: StateMappingAnalyzer,
@@ -35,24 +32,20 @@ class TenantACDMappingFlow:
 
         self._cli = cli
         self._provider_service = provider_service
-        self._tenant_selection = tenant_selection
         self._elk_service = elk_service
         self._provider_resolver = provider_resolver
         self._state_mapping_analyzer = state_mapping_analyzer
         self._reports = reports
 
-    def run(self) -> None:
-        if self._tenant_selection is None:
-            raise TenantSelectionError("Select a tenant first.")
-
+    def run(self, tenant_selection: TenantSelection) -> None:
         call_providers = self._provider_service.fetch_call_providers(
-            tenant_selection=self._tenant_selection
+            tenant_selection=tenant_selection
         )
 
         intra_call_mappings = None
         if call_providers.intra_call_provider is not None:
             intra_call_mappings = self._provider_service.fetch_intra_call_states(
-                tenant_selection=self._tenant_selection,
+                tenant_selection=tenant_selection,
                 intra_call_provider=call_providers.intra_call_provider,
             )
         else:
@@ -61,17 +54,17 @@ class TenantACDMappingFlow:
             )
 
         providers_analysis = self._get_distinct_states_call_providers(
-            call_providers.acd_providers, intra_call_mappings
+            tenant_selection, call_providers.acd_providers, intra_call_mappings
         )
 
         providers_state_mapping = self._get_state_mapping_analyses(providers_analysis)
 
         output_path = self._reports.get_output_path(
-            file_name=f"{self._tenant_selection.tenant.name}_v11_state_mapping",
-            tenant=self._tenant_selection.tenant,
+            file_name=f"{tenant_selection.tenant.name}_v11_state_mapping",
+            tenant=tenant_selection.tenant,
         )
         self._reports.write_analyze(
-            tenant_selection=self._tenant_selection,
+            tenant_selection=tenant_selection,
             providers_mappings=providers_state_mapping,
             output_path=output_path,
         )
@@ -83,7 +76,10 @@ class TenantACDMappingFlow:
         ]
 
     def _get_distinct_states_call_providers(
-        self, call_providers: list[Provider], intra_call_mappings: StateResult
+        self,
+        tenant_selection: TenantSelection,
+        call_providers: list[Provider],
+        intra_call_mappings: StateResult,
     ) -> list[ProviderAnalysis]:
         providers_result = []
 
@@ -92,7 +88,7 @@ class TenantACDMappingFlow:
                 f"Provider {index}/{len(call_providers)}: {provider.name}"
             )
             observed_states = self._elk_service.distinct_acd_states(
-                tenant_selection=self._tenant_selection,
+                tenant_selection=tenant_selection,
                 provider_instance=provider,
                 day_range=7,
             )
