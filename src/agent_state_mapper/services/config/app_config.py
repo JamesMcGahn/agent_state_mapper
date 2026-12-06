@@ -9,7 +9,7 @@ from ...cli import CLI
 from ...errors import ConfigError
 from ...models.intra import Node, NameSpace
 from ...models.config import AppSettings
-from dataclasses import fields
+from dataclasses import fields, replace
 from .base_config import BaseConfig
 from ...models.base import DataclassInstance
 
@@ -28,14 +28,14 @@ class AppConfig(BaseConfig):
     def apply_raw_config(self, config):
         self._raw_config = config
 
-    def parse_v11_config(self) -> None:
-        config = self._raw_config
-        if config is None:
-            raise RuntimeError("Config not loaded.")
-        self._check_raise_missing_keys(config, ["v11"], "app_config")
-        self._check_raise_missing_keys(config["v11"], ["namespaces"], "app_config")
+    def parse_v11_config(
+        self, config: dict[str, Any], file_name: str
+    ) -> list[NameSpace]:
+
+        self._check_raise_missing_keys(config, ["v11"], file_name)
+        self._check_raise_missing_keys(config["v11"], ["namespaces"], file_name)
         self._check_key_passed_dict(config, "v11")
-        self._check_raise_missing_keys(config, ["v11"], "app_config")
+        self._check_raise_missing_keys(config, ["v11"], file_name)
         self._check_key_passed_dict(config["v11"], "namespaces")
         namespaces: dict[str, str] = config["v11"].get("namespaces")
         if not namespaces or namespaces is None:
@@ -53,14 +53,12 @@ class AppConfig(BaseConfig):
             msg = "Failed to load app config file. No NameSpace exist."
             raise ConfigError(msg)
         self._cli.print_status("App v11 config succesfully loaded.")
-        self._app_config.namespaces = namespaces_list
+        self._app_config = replace(self._app_config, namespaces=namespaces_list)
+        return namespaces_list
 
-    def parse_v10_config(self) -> None:
-        config = self._raw_config
-        if config is None:
-            raise RuntimeError("Config not loaded.")
-        self._check_raise_missing_keys(config, ["v10"], "app_config")
-        self._check_raise_missing_keys(config["v10"], ["nodes"], "app_config")
+    def parse_v10_config(self, config: dict[str, Any], file_name: str) -> list[Node]:
+        self._check_raise_missing_keys(config, ["v10"], file_name)
+        self._check_raise_missing_keys(config["v10"], ["nodes"], file_name)
         self._check_key_passed_dict(config, "v10")
 
         elk_query_days = config["v10"].get("elk_query_days")
@@ -89,7 +87,8 @@ class AppConfig(BaseConfig):
             msg = "Failed to load app config file. No Nodes exist."
             raise ConfigError(msg)
         self._cli.print_status("App v10 config succesfully loaded.")
-        self._app_config.nodes = nodes_list
+        self._app_config = replace(self._app_config, nodes=nodes_list)
+        return nodes_list
 
     def field_checker(
         self,

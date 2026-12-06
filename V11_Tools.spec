@@ -12,7 +12,7 @@ from PyInstaller.utils.hooks import collect_all
 project_root = Path(SPECPATH)
 default_configs = project_root / 'src/agent_state_mapper/default_configs'
 required_configs = (
-    'app/default_config.toml',
+    'app/app_config.toml',
     'states/common.toml',
     'states/avaya.toml',
 )

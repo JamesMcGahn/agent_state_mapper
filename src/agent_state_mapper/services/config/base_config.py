@@ -69,6 +69,7 @@ class BaseConfig:
         config: dict[str, Any],
         fields_source: DataclassInstance | list[str],
         file_name: str,
+        error_cli_msg: bool = True,
     ) -> None:
         if not isinstance(config, dict):
             raise ConfigError(f"Config passed as {type(config)} for {file_name}")
@@ -86,7 +87,8 @@ class BaseConfig:
 
         if missing:
             msg = f"{",".join(missing)} missing from states {file_name}."
-            self._cli.print_error(msg)
+            if error_cli_msg:
+                self._cli.print_error(msg)
             raise ConfigError(msg)
 
     def _check_key_passed_list(self, config: dict[str, Any], key: str) -> None:

@@ -15,7 +15,7 @@ from .base_config import BaseConfig
 class StateConfig(BaseConfig):
     def __init__(self, cli: CLI):
         super().__init__(cli)
-        self._state_config = None
+        self._state_config: None | StateSettings = None
         self._alias_set = set()
 
     @property
@@ -33,7 +33,9 @@ class StateConfig(BaseConfig):
         self, config: dict[str, Any], file_name: str
     ) -> CommonStates:
         self._check_raise_missing_keys(config, CommonStates, file_name)
-
+        self._check_key_passed_dict(config, "legacy_states")
+        self._check_key_passed_dict(config, "exact_aux_matches")
+        self._check_key_passed_dict(config, "aux_keywords")
         return CommonStates(
             legacy_states=config["legacy_states"],
             exact_aux_matches=config["exact_aux_matches"],
@@ -66,11 +68,11 @@ class StateConfig(BaseConfig):
             for mapping in state_aux_mappings:
                 try:
                     self._check_raise_missing_keys(
-                        mapping, ["state", "aux", "target"], file_name
+                        mapping, ["state", "aux", "target"], file_name, False
                     )
                     aux_mappings[(mapping["state"], mapping["aux"])] = mapping["target"]
-                except Exception:
-                    self._cli.print_warn(f"Skipping Aux Mapping from {file_name}")
+                except Exception as e:
+                    self._cli.print_warn(f"Skipping Aux Mapping from {file_name}: {e}")
                     continue
 
         self._check_aliases(config["provider"], file_name)

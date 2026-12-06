@@ -37,22 +37,23 @@ class ConfigService:
     def get_state_config(self) -> StateSettings:
         return self._state_config.state_settings
 
-    def load_application_config(self):
-        default_path = self._app_config.get_default_config(
-            folder="app", file_name="default_config.toml"
-        )
-        config_path = self._app_config.get_config_path(
-            folder="app", file_name="app_config.toml", default_config=default_path
-        )
-
-        raw_config = self._toml_file_service.read(config_path=config_path)
-        self._app_config.apply_raw_config(raw_config)
-
     def load_v10_settings(self):
-        self._app_config.parse_v10_config()
+        self._load_config_helper(
+            type_name="V10 settings",
+            folder="app",
+            file_name="app_config.toml",
+            write_file=False,
+            parse_fn=self._app_config.parse_v10_config,
+        )
 
     def load_v11_settings(self):
-        self._app_config.parse_v11_config()
+        self._load_config_helper(
+            type_name="V11 settings",
+            folder="app",
+            file_name="app_config.toml",
+            write_file=False,
+            parse_fn=self._app_config.parse_v11_config,
+        )
 
     def load_state_configs(self):
         self._state_config.clear_alias_set()
@@ -65,48 +66,77 @@ class ConfigService:
         )
 
     def load_state_common_config(self):
-        return self._load_state_helper(
-            "common.toml", self._state_config.parse_common_config
+        return self._load_config_helper(
+            type_name="Common",
+            folder="states",
+            file_name="common.toml",
+            write_file=True,
+            parse_fn=self._state_config.parse_common_config,
         )
 
     def load_state_provider_config(self) -> list[ProviderStates]:
         providers_files = ("avaya.toml",)
         providers = []
         for provider in providers_files:
-            provider_dc = self._load_state_helper(
-                provider, self._state_config.parse_provider_config
+            provider_dc = self._load_config_helper(
+                type_name="Provider",
+                folder="states",
+                file_name=provider,
+                write_file=True,
+                parse_fn=self._state_config.parse_provider_config,
             )
             providers.append(provider_dc)
         return providers
 
-    def _load_state_helper(
-        self, file_name: str, parse_fn: Callable[[dict[str, Any], str], T]
-    ) -> T:
+    def _load_config_helper(
+        self,
+        type_name: str,
+        folder: str,
+        file_name: str,
+        write_file: bool,
+        parse_fn: Callable[[dict[str, Any], str], T],
+    ):
         external_path = self._state_config.get_external_config_path(
-            "states", file_name=file_name
+            folder, file_name=file_name
         )
         default_path = self._state_config.get_default_config(
-            "states", file_name=file_name
+            folder, file_name=file_name
         )
         data_class = None
         try:
             self._cli.print_status(
-                f"Loading state config: {file_name} from external file: {external_path}"
+                f"Loading {type_name} config: {file_name} from external file: {external_path}"
             )
             raw_config = self._toml_file_service.read(external_path)
             data_class = parse_fn(raw_config, file_name)
 
-        except ConfigError, OSError, FileNotFoundError, TOMLDecodeError:
-            self._cli.print_status(f"Loading provider {file_name} config from default.")
-            raw_config = raw_config = self._toml_file_service.read(
-                config_path=default_path
+        except (
+            ConfigError,
+            OSError,
+            FileNotFoundError,
+            TOMLDecodeError,
+            UnicodeDecodeError,
+        ):
+            self._cli.print_status(
+                f"Loading {type_name} {file_name} config from default."
             )
+            try:
+                raw_config = raw_config = self._toml_file_service.read(
+                    config_path=default_path
+                )
+            except (OSError, UnicodeDecodeError) as e:
+                msg = (
+                    f"Cannot read the bundled default file {file_name}: {default_path}"
+                )
+                raise ConfigError(msg) from e
 
-            if external_path.is_file():
-                problem_path = external_path.with_name(f"problem_{file_name}")
-                external_path.rename(problem_path)
-                self._cli.print_warn(f"Renamed problem file as {problem_path.name}")
-            self._toml_file_service.write(raw_config, external_path)
             data_class = parse_fn(raw_config, file_name)
-        self._cli.print_status(f"State config: {file_name} Successfully Loaded.")
+            if write_file:
+                if external_path.is_file():
+                    problem_path = external_path.with_name(f"problem_{file_name}")
+                    external_path.rename(problem_path)
+                    self._cli.print_warn(f"Renamed problem file as {problem_path.name}")
+                self._toml_file_service.write(raw_config, external_path)
+
+        self._cli.print_status(f"{type_name} config: {file_name} Successfully Loaded.")
         return data_class

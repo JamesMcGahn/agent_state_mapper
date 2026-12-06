@@ -175,5 +175,4 @@ class App:
             return
 
     def start_up(self):
-        self._config_service.load_application_config()
         self.prompts.welcome_message()
