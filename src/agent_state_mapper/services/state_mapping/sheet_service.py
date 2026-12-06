@@ -69,10 +69,10 @@ class StateMappingSheetService(SheetService):
     ) -> list[list[CellValue]]:
 
         records = result.mappings
-        provider_guid = result.analysis.provider.guid_underscored
+        provider_name = result.analysis.provider.name
         row_data = [
             [
-                provider_guid,
+                provider_name,
                 record.target,
                 record.state.state,
                 record.state.aux,
