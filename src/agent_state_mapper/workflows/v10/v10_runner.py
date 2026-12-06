@@ -87,6 +87,8 @@ class V10_Runner:
             choice = self._prompts.welcome_v10_menu()
             if choice == V10_RUN_MENU.QUIT:
                 sys.exit(0)
+            elif choice == V10_RUN_MENU.RETURN_TO_MAIN:
+                return
             elif choice == V10_RUN_MENU.CHANGE_TENANT:
                 self.prompt_user_for_tenant()
             else:

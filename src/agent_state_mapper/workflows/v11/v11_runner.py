@@ -71,6 +71,8 @@ class V11_Runner:
             choice = self._prompts.welcome_v11_menu()
             if choice == V11_RUN_MENU.QUIT:
                 sys.exit(0)
+            elif choice == V11_RUN_MENU.RETURN_TO_MAIN:
+                return
             elif choice == V11_RUN_MENU.CHANGE_TENANT:
                 self.prompt_user_for_tenant()
             else:
