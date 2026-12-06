@@ -46,7 +46,13 @@ class ConfigService:
         )
 
         raw_config = self._toml_file_service.read(config_path=config_path)
-        self._app_config.apply_config(raw_config)
+        self._app_config.apply_raw_config(raw_config)
+
+    def load_v10_settings(self):
+        self._app_config.parse_v10_config()
+
+    def load_v11_settings(self):
+        self._app_config.parse_v11_config()
 
     def load_state_configs(self):
         self._state_config.clear_alias_set()
@@ -79,16 +85,17 @@ class ConfigService:
         external_path = self._state_config.get_external_config_path(
             "states", file_name=file_name
         )
-        default_path = self._app_config.get_default_config(
+        default_path = self._state_config.get_default_config(
             "states", file_name=file_name
         )
         data_class = None
         try:
-            raw_config = self._toml_file_service.read(external_path)
-            data_class = parse_fn(raw_config, file_name)
             self._cli.print_status(
                 f"Loading state config: {file_name} from external file: {external_path}"
             )
+            raw_config = self._toml_file_service.read(external_path)
+            data_class = parse_fn(raw_config, file_name)
+
         except ConfigError, OSError, FileNotFoundError, TOMLDecodeError:
             self._cli.print_status(f"Loading provider {file_name} config from default.")
             raw_config = raw_config = self._toml_file_service.read(

@@ -14,7 +14,7 @@ from .tenant_acd_mapping_flow import TenantACDMappingFlow
 from .tenant_ide_audit_flow import TenantIDEAuditFlow
 from .tenant_selection_flow import V10TenantSelectionFlow
 from .v10_tenant_action import V10TenantAction
-
+from ...errors import ConfigError
 from ...errors.network import (
     NetworkResponseException,
     RetryableNetworkException,
@@ -73,7 +73,12 @@ class V10_Runner:
                 self._cli.print_warn("Remember to run the application on the VPN!")
 
     def run(self) -> None:
-        self._config_service.load_state_configs()
+        try:
+            self._config_service.load_v10_settings()
+            self._config_service.load_state_configs()
+        except ConfigError as e:
+            self._cli.print_error(f"Error loading v10 config: {e}")
+            return
         self._cli.print_warn("STATE MAPPING MUST BE RAN ON AWS RDP!")
         self.prompt_user_for_tenant()
         while True:
