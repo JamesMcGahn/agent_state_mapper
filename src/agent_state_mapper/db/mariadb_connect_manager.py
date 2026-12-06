@@ -4,9 +4,11 @@ from typing import TYPE_CHECKING, Any
 
 import pymysql
 from pymysql.cursors import Cursor
+from pymysql.err import OperationalError, MySQLError
+from pymysql.constants import CR
 
 from .db_connect import DBConnect
-from ..errors.db import DBConnectionError
+from ..errors.db import DBConnectionError, DBQueryError
 
 if TYPE_CHECKING:
     from ..cli import CLI
@@ -32,10 +34,24 @@ class MariaDBConnectionManager(DBConnect[Cursor]):
                 charset="utf8mb4",
                 connect_timeout=20,
             )
-        except pymysql.MySQLError as e:
-            message = f"Could not connect to MariaDB at {settings.server}."
+        except MySQLError as e:
+
+            message = f"{self.__class__.__name__}: Could not connect to MariaDB for {settings.server}: {e}"
+
             self._cli.print_error(message)
+            if e.args and e.args[0] == CR.CR_CONN_HOST_ERROR:
+                self._cli.print_error(
+                    "If you're off-network, check your VPN connection."
+                )
             raise DBConnectionError(message) from e
+
+        except Exception as e:
+            self._cli.print_error(f"{self.__class__.__name__}: Error - {e}")
+            raise
+
+    def clean_up_cursor(self, cursor: Cursor) -> None:
+        if cursor:
+            cursor.close()
 
     def execute_query(
         self,
@@ -48,6 +64,10 @@ class MariaDBConnectionManager(DBConnect[Cursor]):
         cursor = self.connection.cursor()
         try:
             cursor.execute(query, params)
+        except (OperationalError, MySQLError) as e:
+            self._cli.print_error(f"{self.__class__.__name__}: Error {e}")
+            self.clean_up_cursor(cursor)
+            raise DBQueryError from e
         except Exception:
             cursor.close()
             raise
@@ -62,6 +82,9 @@ class MariaDBConnectionManager(DBConnect[Cursor]):
         cursor = self.execute_query(query, params)
         try:
             return [tuple(row) for row in cursor.fetchall()]
+        except (OperationalError, MySQLError) as e:
+            self._cli.print_error(f"{self.__class__.__name__}: Error {e}")
+            raise DBQueryError from e
         finally:
             cursor.close()
 
@@ -74,6 +97,9 @@ class MariaDBConnectionManager(DBConnect[Cursor]):
         try:
             row = cursor.fetchone()
             return tuple(row) if row is not None else None
+        except (OperationalError, MySQLError) as e:
+            self._cli.print_error(f"{self.__class__.__name__}: Error {e}")
+            raise DBQueryError from e
         finally:
             cursor.close()
 

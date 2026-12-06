@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from ..models.db import DBSettings
 
 from mssql_python import connect, Error as SQLERROR, OperationalError
-from ..errors.db import DBConnectionError
+from ..errors.db import DBConnectionError, DBQueryError
 from .db_connect import DBConnect
 from mssql_python import Cursor
 
@@ -52,6 +52,11 @@ class SQLConnectionManager(DBConnect[Cursor]):
                 cursor.execute(query, params)
             else:
                 cursor.execute(query)
+        except SQLERROR as e:
+            self._cli.print_error(f"{self.__class__.__name__}: Error {e}")
+            self.clean_up_cursor(cursor)
+            raise DBQueryError from e
+
         except Exception as e:
             self._cli.print_error(f"{self.__class__.__name__}: Error {e}")
             self.clean_up_cursor(cursor)
@@ -82,8 +87,10 @@ class SQLConnectionManager(DBConnect[Cursor]):
         """
         cursor = self.execute_query(query, params)
         try:
-
             return [tuple(row) for row in cursor.fetchall()]
+        except SQLERROR as e:
+            self._cli.print_error(f"{self.__class__.__name__}: Error {e}")
+            raise DBQueryError from e
         finally:
             self.clean_up_cursor(cursor)
 
@@ -101,5 +108,8 @@ class SQLConnectionManager(DBConnect[Cursor]):
         try:
             row = cursor.fetchone()
             return tuple(row) if row is not None else None
+        except SQLERROR as e:
+            self._cli.print_error(f"{self.__class__.__name__}: Error {e}")
+            raise DBQueryError from e
         finally:
             self.clean_up_cursor(cursor)
