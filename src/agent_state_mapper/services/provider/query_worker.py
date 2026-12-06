@@ -8,8 +8,9 @@ if TYPE_CHECKING:
     from ...cli import CLI
     from ...models.intra import TenantSelection
 
-from ...models.intra import Provider, State
+from ...models.intra import State
 from ...enums import PROVIDER_CATEGORY
+from ...models.provider import Provider
 
 
 class ProviderQueryWorker:
@@ -39,6 +40,52 @@ class ProviderQueryWorker:
             )
         return acd_providers
 
+    def wfm_providers(
+        self, db: DBConnect, tenant_selection: TenantSelection
+    ) -> list[Provider]:
+        wfm_providers = []
+        tenant = tenant_selection.tenant
+
+        for guid, name, underscored_guid, provider_type in self.dal.fetch_wfm_providers(
+            db, tenant.tenant_id
+        ):
+
+            wfm_providers.append(
+                Provider(
+                    name=name,
+                    guid=guid,
+                    guid_underscored=underscored_guid,
+                    provider_category=PROVIDER_CATEGORY.WFM,
+                    provider_type=provider_type,
+                )
+            )
+        return wfm_providers
+
+    def intra_providers(
+        self, db: DBConnect, tenant_selection: TenantSelection
+    ) -> list[Provider]:
+        intra_providers = []
+        tenant = tenant_selection.tenant
+
+        for (
+            guid,
+            name,
+            underscored_guid,
+            provider_type,
+        ) in self.dal.fetch_intra_providers(db, tenant.tenant_id):
+            if name is None:
+                name = provider_type
+            intra_providers.append(
+                Provider(
+                    name=name,
+                    guid=guid,
+                    guid_underscored=underscored_guid,
+                    provider_category=PROVIDER_CATEGORY.INTRA,
+                    provider_type=provider_type,
+                )
+            )
+        return intra_providers
+
     def intra_call_provider(
         self, db: DBConnect, tenant_selection: TenantSelection
     ) -> Provider | None:
@@ -54,7 +101,7 @@ class ProviderQueryWorker:
             name=name,
             guid=guid,
             guid_underscored=underscored_guid,
-            provider_category=PROVIDER_CATEGORY.INTRA_CALL,
+            provider_category=PROVIDER_CATEGORY.INTRA,
             provider_type=provider_type,
         )
 

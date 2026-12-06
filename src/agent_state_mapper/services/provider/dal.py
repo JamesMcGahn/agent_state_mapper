@@ -62,6 +62,30 @@ class ProviderDAL:
         rows = db.fetch_all(QUERY, (tenant_id,))
         return [(str(row[0]), str(row[1]), str(row[2]), str(row[3])) for row in rows]
 
+    def fetch_intra_providers(
+        self, db: DBConnect, tenant_id: int
+    ) -> list[tuple[str, str, str, str]]:
+
+        QUERY = """
+        DECLARE @tenant_id INT = ?;
+
+        SELECT DISTINCT
+			p.provider_instance_guid,
+            p.ui_display_name,
+            p.name,
+            pr.name AS provider_type,
+			pr.provider_parent_guid
+        FROM PROVIDER_INSTANCE p WITH (nolock)
+        JOIN PROVIDER pr (nolock)
+            ON p.provider_guid = pr.provider_guid
+        WHERE  p.tenant_id = @tenant_id
+            AND pr.provider_parent_guid not in ('BFDB0C94-7F7E-4BF2-8573-B1280898B5EE','5988A718-41A5-4154-A7D5-AB742810234C')
+			AND pr.name <> 'UMA'
+        ORDER BY p.ui_display_name
+        """
+        rows = db.fetch_all(QUERY, (tenant_id,))
+        return [(str(row[0]), row[1], str(row[2]), str(row[3])) for row in rows]
+
     def fetch_intra_call_provider(
         self, db: DBConnect, tenant_id: int
     ) -> None | tuple[str, str, str, str]:
