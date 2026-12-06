@@ -23,7 +23,7 @@ from ...errors.network import (
 
 
 from ...errors import TenantSelectionError
-from ...errors.db import DBConnectionError
+from ...errors.db import DBConnectionError, DBQueryError
 
 
 class V10_Runner:
@@ -71,6 +71,8 @@ class V10_Runner:
                 self._cli.print_warn("Remember to run the application on the VPN!")
             except DBConnectionError:
                 self._cli.print_warn("Remember to run the application on the VPN!")
+            except DBQueryError:
+                self._cli.print_warn("Query Failed - Try again.")
 
     def run(self) -> None:
         try:
@@ -131,6 +133,8 @@ class V10_Runner:
         except DBConnectionError as error:
             self._cli.print_warn("Remember to run the application on the VPN!")
             self._cli.print_error(f"{error}")
+        except DBQueryError:
+            self._cli.print_error("Query Failed - Try again.")
         except NotAuthenticatedException as error:
             self._cli.print_error(
                 "Please check the ELK API key. Make sure to Run from RDP Server and not your local Machine."

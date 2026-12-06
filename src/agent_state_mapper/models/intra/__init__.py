@@ -14,6 +14,7 @@ from .provider_result import ProviderResult
 from .state import State
 from .state_result import StateResult
 from .name_space import NameSpace
+from .tenant_selection_v11 import TenantSelectionV11
 
 __all__ = [
     "Node",
@@ -32,4 +33,5 @@ __all__ = [
     "State",
     "StateResult",
     "NameSpace",
+    "TenantSelectionV11",
 ]

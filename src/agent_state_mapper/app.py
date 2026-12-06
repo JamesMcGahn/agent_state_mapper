@@ -11,6 +11,7 @@ import sys
 from .workflows.v10 import V10_Runner
 from .prompts import Prompts
 from .services.tenant import TenantService, TenantQueryWorker, TenantDAL
+from .services.tenant.v11 import V11TenantQueryWorker, V11TenantService, V11TenantDAL
 from .services.tenant_cleanup_audit import (
     TenantCleanUpAuditService,
     TenantCleanupAuditQueryWorker,
@@ -41,6 +42,8 @@ from .workflows.v10 import (
     TenantIDEAuditFlow,
     TenantCleanUpAuditFlow,
 )
+
+from .workflows.v11 import V11_Runner, V11TenantSelectionFlow
 
 
 class App:
@@ -75,6 +78,17 @@ class App:
         self._tenant_service = TenantService(
             cli=self.cli, db=self._sql_conn_manager, worker=self._tenant_query_worker
         )
+
+        self._v11_tenant_dal = V11TenantDAL()
+        self._v11_tenant_query_worker = V11TenantQueryWorker(
+            cli=self.cli, dal=self._v11_tenant_dal
+        )
+        self._v11_tenant_service = V11TenantService(
+            cli=self.cli,
+            db=self._mariadb_conn_manager,
+            worker=self._v11_tenant_query_worker,
+        )
+
         # -----TENANT CLEANUP-------
         self._tenant_cleanup_dal = TenantCleanupAuditDAL()
         self._tenant_cleanup_query_worker = TenantCleanupAuditQueryWorker(
@@ -147,6 +161,14 @@ class App:
             reports=self._state_mapping_sheet_service,
         )
 
+        # -----v11 FLOWS-------
+        self._v11_tenant_selection_flow = V11TenantSelectionFlow(
+            cli=self.cli,
+            prompts=self.prompts,
+            config_service=self._config_service,
+            tenant_service=self._v11_tenant_service,
+        )
+
     def run(self):
         self.start_up()
         while True:
@@ -169,8 +191,12 @@ class App:
                 tenant_state_map_flow=self._tenant_state_mapping_flow,
             ).run()
         elif choice == MAIN_RUN_MENU.AFTER_MIGRATION:
-            self.cli.print_warn("V11 path currently unavailable.")
-            return
+            V11_Runner(
+                cli=self.cli,
+                prompts=self.prompts,
+                config_service=self._config_service,
+                tenant_selection_flow=self._v11_tenant_selection_flow,
+            ).run()
         else:
             return
 

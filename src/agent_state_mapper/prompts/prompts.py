@@ -1,7 +1,7 @@
 from ..cli import CLI
-from ..enums.menus import MAIN_RUN_MENU, V10_RUN_MENU
+from ..enums.menus import MAIN_RUN_MENU, V10_RUN_MENU, V11_RUN_MENU
 
-from ..models.intra import Node, Tenant
+from ..models.intra import Node, Tenant, NameSpace
 from questionary import Choice
 from ..__version__ import __version__
 
@@ -29,33 +29,35 @@ class Prompts:
             raise KeyboardInterrupt
         return V10_RUN_MENU(choice)
 
+    def welcome_v11_menu(self) -> V11_RUN_MENU:
+        choice = self.cli.select("Select : ", [code.value for code in V11_RUN_MENU])
+        if choice is None:
+            raise KeyboardInterrupt
+        return V11_RUN_MENU(choice)
+
     def enter_client_id(self) -> str:
         return self.cli.text_input("Enter the Client ID: ")
 
     def enter_client_secret(self) -> str:
         return self.cli.password_input("Enter the Client Secret: ")
 
-    # def enter_client_credentials(self) -> ClientCredentials:
-    #     client_id = ""
-    #     client_secret = ""
-
-    #     while not client_id:
-    #         client_id = self.enter_client_id()
-    #         if client_id is None:
-    #             raise KeyboardInterrupt
-    #         client_id = client_id.strip()
-
-    #     while not client_secret:
-    #         client_secret = self.enter_client_secret()
-    #         if client_secret is None:
-    #             raise KeyboardInterrupt
-    #         client_secret = client_secret.strip()
-
-    #     return ClientCredentials(client_id=client_id, client_secret=client_secret)
-
     def prompt_user_for_node_selection(self, config: list[Node]) -> Node:
         node_list = [Choice(title=node.name, value=node.name) for node in config]
         node_name = self.cli.select("Select Node: ", node_list)
+        if node_name is None:
+            raise KeyboardInterrupt
+
+        for node in config:
+            if node.name == node_name:
+                return node
+
+        raise RuntimeError(f"Selected node was not found: {node_name}")
+
+    def prompt_user_for_namespace_selection(self, config: list[NameSpace]) -> NameSpace:
+        namespace_list = [
+            Choice(title=namespace.name, value=namespace.name) for namespace in config
+        ]
+        node_name = self.cli.select("Select Namespace: ", namespace_list)
         if node_name is None:
             raise KeyboardInterrupt
 

@@ -26,28 +26,28 @@
 
 ## Platform Configuration: Nodes and Namespaces
 
-- [ ] Keep existing-platform nodes and V11 namespaces as separate configuration models and collections.
-- [ ] Confirm whether each V11 namespace has its own database or shares a database with other namespaces and requires a query filter.
-- [ ] Decide whether namespaces contain connection details or reference a separate database configuration based on that relationship.
-- [ ] Make the nodes section optional so V11-only use does not require existing-platform configuration; likewise allow existing-platform-only use.
-- [ ] Separate parsing and validation for nodes and namespaces; distinguish absent optional configuration from malformed entries.
-- [ ] Generate an app settings template in the config folder with empty sections or commented examples instead of populated default nodes.
-- [ ] Validate required platform configuration when a workflow is selected; require both platforms for a comparison.
+- [x] Keep existing-platform nodes and V11 namespaces as separate configuration models and collections.
+- [x] Confirm whether each V11 namespace has its own database or shares a database with other namespaces and requires a query filter.
+- [x] Decide whether namespaces contain connection details or reference a separate database configuration based on that relationship.
+- [x] Make the nodes section optional so V11-only use does not require existing-platform configuration; likewise allow existing-platform-only use.
+- [x] Separate parsing and validation for nodes and namespaces; distinguish absent optional configuration from malformed entries.
+- [x] Generate an app settings template in the config folder with empty sections or commented examples instead of populated default nodes.
+- [x] Validate required platform configuration when a workflow is selected; require both platforms for a comparison.
 
 ## Optional Credentials and CLI Prompts
 
-- [ ] Allow credentials to be omitted from app settings without rejecting an otherwise valid connection configuration.
-- [ ] Resolve credentials after the user selects a node or namespace: use saved values and prompt only for missing values.
-- [ ] Support shared credentials for existing-platform nodes and separately scoped credentials for MariaDB connections.
-- [ ] Hide password input and avoid exposing credentials in logs or dataclass representations.
-- [ ] Keep prompted credentials in memory for the session, scoped to the appropriate connection; persist only when explicitly requested.
-- [ ] Keep file loading and CLI prompts outside connectors; pass complete resolved `DBSettings` to `connect()`.
-- [ ] Check saved, partially configured, and entirely missing credentials, plus prompt cancellation and failed authentication behavior.
+- [x] Allow credentials to be omitted from app settings without rejecting an otherwise valid connection configuration.
+- [x] Resolve credentials after the user selects a node or namespace: use saved values and prompt only for missing values.
+- [x] Support shared credentials for existing-platform nodes and separately scoped credentials for MariaDB connections.
+- [x] Hide password input and avoid exposing credentials in logs or dataclass representations.
+- [x] Keep prompted credentials in memory for the session, scoped to the appropriate connection;
+- [x] Keep file loading and CLI prompts outside connectors; pass complete resolved `DBSettings` to `connect()`.
+- [x] Check saved, partially configured, and entirely missing credentials, plus prompt cancellation and failed authentication behavior.
 
 ## MariaDB Connector and V11 Data Access
 
-- [ ] Select the MariaDB driver and confirm required connection options, including port and TLS settings.
-- [ ] Implement the MariaDB connector against `DBConnect`, with its own connection state, fetch methods, and cursor cleanup.
+- [x] Select the MariaDB driver and confirm required connection options, including port and TLS settings.
+- [x] Implement the MariaDB connector against `DBConnect`, with its own connection state, fetch methods, and cursor cleanup.
 - [ ] Add V11 services and DAL queries for the namespace schema, using the driver's parameter syntax.
 - [ ] Keep platform-specific SQL in separate DALs; do not assume existing SQL Server queries can run against MariaDB.
 - [ ] Verify both connectors can operate independently and disconnecting one does not affect the other.
