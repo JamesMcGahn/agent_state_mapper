@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..intra.provider import Provider
+    from ..provider.provider import Provider
     from .provider import ProviderStates
     from ...enums import PROVIDER_MATCH_BY
 

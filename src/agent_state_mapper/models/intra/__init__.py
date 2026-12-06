@@ -9,8 +9,6 @@ from .tenant_selection import TenantSelection
 from .tenant_cleanup_audit_result import TenantCleanupAuditResult
 from .user_ide_version import UserIDEVersion
 from .tenant_ide_audit_result import TenantIDEAuditResult
-from .provider import Provider
-from .provider_result import ProviderResult
 from .state import State
 from .state_result import StateResult
 from .name_space import NameSpace

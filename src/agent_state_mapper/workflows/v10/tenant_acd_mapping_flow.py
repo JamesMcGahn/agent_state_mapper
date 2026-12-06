@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from ...cli import CLI
-    from ...models.intra import Provider
+    from ...models.provider import Provider
     from ...services.provider import ProviderResolver
     from ...models.intra import StateResult
     from ...services.state_mapping import StateMappingAnalyzer, StateMappingSheetService
