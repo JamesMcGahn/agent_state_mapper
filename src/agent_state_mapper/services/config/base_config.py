@@ -86,7 +86,7 @@ class BaseConfig:
             ]
 
         if missing:
-            msg = f"{",".join(missing)} missing from states {file_name}."
+            msg = f"{",".join(missing)} missing from {file_name}."
             if error_cli_msg:
                 self._cli.print_error(msg)
             raise ConfigError(msg)
