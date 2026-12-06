@@ -39,7 +39,7 @@ class CLI:
         return question.ask()
 
     def text_input(self, question: str) -> str:
-        question = questionary.text("Enter the Client ID: ")
+        question = questionary.text(question)
         return question.ask()
 
     def password_input(self, question: str) -> str:
