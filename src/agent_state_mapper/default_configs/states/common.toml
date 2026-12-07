@@ -1,0 +1,23 @@
+[legacy_states]
+"Talk" = "Talk"
+"ACW" = "ACW"
+"Hold" = "Hold"
+"Consult" = "Consult"
+"Unavailable" = "Not Ready"
+"Available" = "Ready"
+"Logged out" = "Logged Out"
+"Lunch" = "Lunch"
+"Break" = "Break"
+"Meeting" = "Meeting"
+"Training" = "Training"
+"Technical Incident" = "System Issue"
+
+[exact_aux_matches]
+"Team Meeting" = "Meeting"
+Lunch = "Lunch"
+Dinner = "Lunch"
+
+[aux_keywords]
+meeting = "Meeting"
+training = "Training"
+lunch = "Lunch"

@@ -1,0 +1,49 @@
+[provider]
+name = "avaya"
+aliases = ["id_gias_avaya_acd"]
+base_states = [
+  "LoggedIn",
+  "LoggedOut",
+  "AgentReady",
+  "AgentNotReady",
+  "AgentWorkingAfterCall",
+  "Out-AgentWorkingAfterCall",
+  "Unknown",
+  "Other",
+  "AgentBusy",
+  "Out-AgentBusy",
+  "AgentHold",
+  "Out-AgentHold",
+  "Ringing",
+  "Out-Ringing",
+  "AgentConsult",
+  "Out-AgentConsult",
+]
+on_call_states = [
+  "AgentBusy",
+  "Out-AgentBusy",
+  "AgentHold",
+  "Out-AgentHold",
+  "AgentConsult",
+  "Out-AgentConsult"
+]
+
+[states]
+LoggedIn = "Logged In"
+LoggedOut = "Logged Out"
+AgentReady = "Ready"
+AgentNotReady = "Not Ready"
+AgentWorkingAfterCall = "ACW"
+Out-AgentWorkingAfterCall = "ACW"
+Unknown = "Default"
+Other = "Default"
+AgentBusy = "Talk"
+Out-AgentBusy = "Outbound"
+AgentHold = "Hold"
+Out-AgentHold = "Hold"
+Ringing = "Default"
+Out-Ringing = "Default"
+AgentConsult = "Consult"
+Out-AgentConsult = "Consult"
+
+[[state_aux_mappings]]
