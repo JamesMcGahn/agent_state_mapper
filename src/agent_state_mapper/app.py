@@ -41,9 +41,11 @@ from .workflows.v10 import (
     TenantACDMappingFlow,
     TenantIDEAuditFlow,
     TenantCleanUpAuditFlow,
+    TenantProvidersConfig,
 )
 
 from .workflows.v11 import V11_Runner, V11TenantSelectionFlow
+from .services.file import JSONFileService
 
 
 class App:
@@ -66,7 +68,7 @@ class App:
         self._network_throttle = NetworkThrottle(self.cli)
         self._network_client = NetworkClient(self._http_session)
         self.prompts = Prompts(self.cli)
-
+        self._json_file_service = JSONFileService(self.cli)
         self._sql_conn_manager = SQLConnectionManager(self.cli)
         self._mariadb_conn_manager = MariaDBConnectionManager(self.cli)
         # -----SERVICES-----
@@ -161,6 +163,12 @@ class App:
             reports=self._state_mapping_sheet_service,
         )
 
+        self._tenant_providers_config_flow = TenantProvidersConfig(
+            cli=self.cli,
+            provider_service=self._provider_service,
+            json_service=self._json_file_service,
+        )
+
         # -----v11 FLOWS-------
         self._v11_tenant_selection_flow = V11TenantSelectionFlow(
             cli=self.cli,
@@ -189,6 +197,7 @@ class App:
                 tenant_cua_flow=self._tenant_cua_flow,
                 tenant_idea_flow=self._tenant_idea_flow,
                 tenant_state_map_flow=self._tenant_state_mapping_flow,
+                tenant_providers_config_flow=self._tenant_providers_config_flow,
             ).run()
         elif choice == MAIN_RUN_MENU.AFTER_MIGRATION:
             V11_Runner(

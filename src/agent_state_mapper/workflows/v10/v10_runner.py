@@ -13,6 +13,7 @@ from .tenant_cleanup_audit_flow import TenantCleanUpAuditFlow
 from .tenant_acd_mapping_flow import TenantACDMappingFlow
 from .tenant_ide_audit_flow import TenantIDEAuditFlow
 from .tenant_selection_flow import V10TenantSelectionFlow
+from .tenant_providers_config_flow import TenantProvidersConfig
 from .v10_tenant_action import V10TenantAction
 from ...errors import ConfigError
 from ...errors.network import (
@@ -37,6 +38,7 @@ class V10_Runner:
         tenant_cua_flow: TenantCleanUpAuditFlow,
         tenant_idea_flow: TenantIDEAuditFlow,
         tenant_state_map_flow: TenantACDMappingFlow,
+        tenant_providers_config_flow: TenantProvidersConfig,
     ):
         self._user_tenant_selection: TenantSelection | None = None
 
@@ -48,6 +50,7 @@ class V10_Runner:
         self._tenant_cua_flow = tenant_cua_flow
         self._tenant_idea_flow = tenant_idea_flow
         self._tenant_state_map_flow = tenant_state_map_flow
+        self._tenant_providers_config_flow = tenant_providers_config_flow
 
         # -----TENANT SELECTION-------
 
@@ -99,6 +102,7 @@ class V10_Runner:
             V10_RUN_MENU.CLEANUP_QUERIES: self._tenant_cua_flow,
             V10_RUN_MENU.TENANT_IDE_VERSIONS: self._tenant_idea_flow,
             V10_RUN_MENU.STATE_MAPPING: self._tenant_state_map_flow,
+            V10_RUN_MENU.PROVIDERS_CONFIGS: self._tenant_providers_config_flow,
         }
         try:
             if self.user_tenant_selection is None:

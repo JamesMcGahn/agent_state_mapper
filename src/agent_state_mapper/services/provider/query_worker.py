@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .dal import ProviderDAL
     from ...db import DBConnect
     from ...cli import CLI
     from ...models.intra import TenantSelection
+
+from datetime import date, time
 
 from ...models.intra import State
 from ...enums import PROVIDER_CATEGORY
@@ -123,6 +125,51 @@ class ProviderQueryWorker:
         state_mappings = row
 
         return self._parse_state_mappings(state_mappings)
+
+    def fetch_provider_config(
+        self, db: DBConnect, tenant_selection: TenantSelection, provider_guid: str
+    ) -> dict[str, Any]:
+        tenant = tenant_selection.tenant
+        config = {}
+        for (
+            name,
+            string_value,
+            int_value,
+            bool_value,
+            guid_value,
+            double_value,
+            date_value,
+            time_value,
+        ) in self.dal.fetch_provider_config(db, tenant.tenant_id, provider_guid):
+            if not name:
+                continue
+            values = (
+                string_value,
+                int_value,
+                bool_value,
+                guid_value,
+                double_value,
+                date_value,
+                time_value,
+            )
+            value = next((value for value in values if value is not None), None)
+
+            if isinstance(value, (date, time)):
+                value = value.isoformat()
+            config[name] = value
+        return config
+
+    def fetch_acd_queues(
+        self, db: DBConnect, tenant_selection: TenantSelection, provider_guid: str
+    ) -> list[str]:
+        tenant = tenant_selection.tenant
+        return [
+            record
+            for (record,) in self.dal.fetch_acd_queues(
+                db, tenant.tenant_id, provider_guid
+            )
+            if record
+        ]
 
     def _parse_state_mappings(self, state_mappings: str) -> list[tuple[str, State]]:
         mappings = []

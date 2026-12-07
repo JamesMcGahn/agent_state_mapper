@@ -1,16 +1,18 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from ...db import DBConnect
     from ...models.intra import TenantSelection
     from .query_worker import ProviderQueryWorker
     from ...cli import CLI
-    from ...models.intra import Provider
+    from ...models.provider import Provider
 
-from ...models.intra import ProviderResult, StateResult
+from ...models.intra import StateResult
+from ...models.provider import ProviderResult, ProvidersByCategory
 from ...models.db import DBSettings
+from ...enums import PROVIDER_CATEGORY
 
 
 class ProviderService:
@@ -78,5 +80,75 @@ class ProviderService:
             )
 
             return StateResult(provider=intra_call_provider, states=mapped_states)
+        finally:
+            self.db.disconnect()
+
+    def fetch_all_providers(
+        self, tenant_selection: TenantSelection
+    ) -> ProvidersByCategory:
+        tenant = tenant_selection.tenant
+        node = tenant_selection.node
+        db_settings = DBSettings(
+            server=node.db_server,
+            database=node.mt_db,
+            user_name=node.db_user_name,
+            password=node.db_password,
+        )
+        self.db.connect(db_settings)
+        try:
+            self.cli.print_status(f"Querying {tenant.name} for ACDs Providers.")
+            acd_providers = self.worker.acd_providers(self.db, tenant_selection)
+            self.cli.print_status(f"Receieved {len(acd_providers)} ACDs.")
+
+            self.cli.print_status(f"Querying {tenant.name} for WFM Providers.")
+            wfm_providers = self.worker.wfm_providers(self.db, tenant_selection)
+            self.cli.print_status(f"Receieved {len(wfm_providers)} WFMs.")
+
+            self.cli.print_status(f"Querying {tenant.name} for Intra Providers.")
+            intra_providers = self.worker.intra_providers(self.db, tenant_selection)
+            self.cli.print_status(f"Receieved {len(intra_providers)} Intra Providers.")
+
+            return ProvidersByCategory(
+                acd_providers=acd_providers,
+                wfm_providers=wfm_providers,
+                intra_providers=intra_providers,
+            )
+        finally:
+            self.db.disconnect()
+
+    def fetch_provider_config(
+        self, tenant_selection: TenantSelection, provider: Provider
+    ) -> dict[str, Any]:
+        tenant = tenant_selection.tenant
+        node = tenant_selection.node
+        db_settings = DBSettings(
+            server=node.db_server,
+            database=node.mt_db,
+            user_name=node.db_user_name,
+            password=node.db_password,
+        )
+        self.db.connect(db_settings)
+        try:
+            self.cli.print_status(
+                f"Querying {tenant.name} - {provider.name} for config."
+            )
+            config = self.worker.fetch_provider_config(
+                self.db, tenant_selection, provider.guid
+            )
+            self.cli.print_status(
+                f"Receieved {len(config)} config pairs for {provider.name}."
+            )
+            if provider.provider_category == PROVIDER_CATEGORY.ACD:
+                self.cli.print_status(
+                    f"Querying {tenant.name} - {provider.name} for queues."
+                )
+                queues = self.worker.fetch_acd_queues(
+                    self.db, tenant_selection, provider.guid
+                )
+                self.cli.print_status(
+                    f"Receieved {len(queues)} queues for {provider.name}."
+                )
+                config["queues"] = queues
+            return config
         finally:
             self.db.disconnect()
