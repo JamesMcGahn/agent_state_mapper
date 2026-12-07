@@ -44,7 +44,7 @@ class StateMappingAnalyzer:
         self._end_status_message("IntraCall")
 
         self._start_status_message("Provider Config State/Aux")
-        self._map_provider_config_state_aux_mappings(resolution)
+        self._map_provider_config_state_aux_mappings(resolution, provider_analysis)
         self._end_status_message("Provider Config State/Aux")
 
         self._start_status_message("Common Config Exact Aux")
@@ -135,9 +135,17 @@ class StateMappingAnalyzer:
             )
 
     def _map_provider_config_state_aux_mappings(
-        self, provider_resolution: ProviderResolution
+        self,
+        provider_resolution: ProviderResolution,
+        provider_analysis: ProviderAnalysis,
     ):
         provider_config = provider_resolution.config
+
+        observed_pairs = {
+            (state.state, state.aux)
+            for state in provider_analysis.observed_states.states
+        }
+
         for (state_name, aux), target in provider_config.state_aux_mappings.items():
             target = self.convert_state_str_to_v11_state(target)
             state_aux_pair = (state_name, aux)
@@ -149,7 +157,11 @@ class StateMappingAnalyzer:
             self._states_mapped[state_aux_pair] = StateMappingResult(
                 state=state,
                 target=target,
-                source=MAPPING_SOURCE.PROVIDER_STATE_AUX_MATCH,
+                source=(
+                    MAPPING_SOURCE.PROVIDER_STATE_AUX_MATCH
+                    if state_aux_pair in observed_pairs
+                    else MAPPING_SOURCE.PROVIDER_STATE_AUX_DEFAULT
+                ),
                 is_on_call=is_on_call,
                 needs_review=target == V11_STATE.NOT_MAPPED,
                 reason=(
