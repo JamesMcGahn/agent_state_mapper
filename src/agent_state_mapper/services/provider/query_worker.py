@@ -146,7 +146,7 @@ class ProviderQueryWorker:
             values = (
                 string_value,
                 int_value,
-                bool_value,
+                bool(bool_value) if bool_value is not None else None,
                 guid_value,
                 double_value,
                 date_value,
