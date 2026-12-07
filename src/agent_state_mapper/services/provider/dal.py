@@ -150,20 +150,6 @@ class ProviderDAL:
         DECLARE @tenant_id INT = ?;
 
         SELECT
-            pcv.string_value
-        FROM PROVIDER_INSTANCE_CONFIG_VALUE pcv WITH (NOLOCK)
-        JOIN PROVIDER_CONFIG_PARAMETER pcp WITH (NOLOCK)
-            ON pcv.provider_config_parameter_guid =
-            pcp.provider_config_parameter_guid
-        WHERE
-            pcv.provider_instance_guid =?
-            and pcp.name = 'id_intra_call_tenant_state_mapping_key_values'
-            and pcv.tenant_id = @tenant_id
-        """
-        QUERY = """
-        DECLARE @tenant_id INT = ?;
-
-        SELECT
             pcp.name,
             pcv.string_value,
             pcv.int_value,
@@ -180,6 +166,7 @@ class ProviderDAL:
             pcv.provider_instance_guid = ?
 		AND
             pcv.tenant_id = @tenant_id
+        ORDER BY pcp.display_order
         """
         rows = db.fetch_all(
             QUERY,
