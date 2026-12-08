@@ -62,12 +62,17 @@ class AppConfig(BaseConfig):
         self._check_key_passed_dict(config, "v10")
 
         elk_query_days = config["v10"].get("elk_query_days")
-        if not isinstance(elk_query_days, int):
+        if type(elk_query_days) is not int:
             self._app_config.elk_query_days = 7
             self._cli.print_warn(
                 "Elk query days config not an int. Setting to default 7 days."
             )
         else:
+            if elk_query_days <= 0:
+                self._cli.print_warn(
+                    "Elk query days config is zero or a negative number. Setting to default 7 days."
+                )
+                elk_query_days = 7
             self._app_config.elk_query_days = elk_query_days
         self._check_key_passed_dict(config["v10"], "nodes")
         nodes: dict[str, str] = config["v10"].get("nodes")

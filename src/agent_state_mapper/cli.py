@@ -42,6 +42,23 @@ class CLI:
         question = questionary.text(question)
         return question.ask()
 
+    def number_input(self, question: str, range: tuple[int, int]) -> int:
+        min, max = range
+
+        def validate_number(value):
+            try:
+                num = int(value)
+                if num < min or num > max:
+                    return f"Number must be between {min} and {max}."
+                return True
+            except ValueError, TypeError:
+                return "Please enter a valid number."
+
+        num_input = questionary.text(question, validate=validate_number).ask()
+        if num_input is None:
+            return 0
+        return int(num_input)
+
     def password_input(self, question: str) -> str:
         question = questionary.password(question)
         return question.ask()

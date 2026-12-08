@@ -84,3 +84,18 @@ class Prompts:
                 return tenant
 
         raise RuntimeError(f"Selected tenant was not found: {tenant_selection}")
+
+    def prompt_user_to_change_elk_days(self, number_of_days: int) -> int:
+        response = self.cli.select(
+            f"Elk query days is set to {number_of_days}. Change it? ",
+            [Choice("Yes", True), Choice("No", False)],
+        )
+        if response is None:
+            return 0
+
+        if response:
+            response = self.cli.number_input(
+                "Enter Amount of Days to Query 1-30:", (1, 30)
+            )
+            return response
+        return 0

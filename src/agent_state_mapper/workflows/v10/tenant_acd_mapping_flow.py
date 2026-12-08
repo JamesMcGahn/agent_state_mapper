@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:
     from ...cli import CLI
@@ -8,7 +8,8 @@ if TYPE_CHECKING:
     from ...services.provider import ProviderResolver
     from ...models.intra import StateResult
     from ...services.state_mapping import StateMappingAnalyzer, StateMappingSheetService
-
+    from ...models.config import AppSettings
+    from ...prompts import Prompts
 
 from ...models.intra import TenantSelection
 
@@ -23,19 +24,23 @@ class TenantACDMappingFlow:
     def __init__(
         self,
         cli: CLI,
+        prompts: Prompts,
         provider_service: ProviderService,
         elk_service: ELKService,
         provider_resolver: ProviderResolver,
         state_mapping_analyzer: StateMappingAnalyzer,
         reports: StateMappingSheetService,
+        get_app_config: Callable[[], AppSettings],
     ):
 
         self._cli = cli
+        self._prompts = prompts
         self._provider_service = provider_service
         self._elk_service = elk_service
         self._provider_resolver = provider_resolver
         self._state_mapping_analyzer = state_mapping_analyzer
         self._reports = reports
+        self._get_app_config = get_app_config
 
     def run(self, tenant_selection: TenantSelection) -> None:
         call_providers = self._provider_service.fetch_call_providers(
@@ -53,8 +58,17 @@ class TenantACDMappingFlow:
                 "Skipping IntraCall Mappings as could not find IntraCall Provider."
             )
 
+        day_range = self._get_app_config().elk_query_days
+
+        response = self._prompts.prompt_user_to_change_elk_days(day_range)
+
+        day_range = day_range if response == 0 else response
+
         providers_analysis = self._get_distinct_states_call_providers(
-            tenant_selection, call_providers.acd_providers, intra_call_mappings
+            tenant_selection,
+            call_providers.acd_providers,
+            intra_call_mappings,
+            day_range,
         )
 
         providers_state_mapping = self._get_state_mapping_analyses(providers_analysis)
@@ -80,6 +94,7 @@ class TenantACDMappingFlow:
         tenant_selection: TenantSelection,
         call_providers: list[Provider],
         intra_call_mappings: StateResult,
+        day_range: int,
     ) -> list[ProviderAnalysis]:
         providers_result = []
 
@@ -90,7 +105,7 @@ class TenantACDMappingFlow:
             observed_states = self._elk_service.distinct_acd_states(
                 tenant_selection=tenant_selection,
                 provider_instance=provider,
-                day_range=7,
+                day_range=day_range,
             )
             try:
                 provider_resolution = self._provider_resolver.resolve(

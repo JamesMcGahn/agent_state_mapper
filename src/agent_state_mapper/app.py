@@ -156,11 +156,13 @@ class App:
         )
         self._tenant_state_mapping_flow = TenantACDMappingFlow(
             cli=self.cli,
+            prompts=self.prompts,
             provider_service=self._provider_service,
             elk_service=self._elk_service,
             provider_resolver=self._provider_resolver,
             state_mapping_analyzer=self._state_mapping_analyzer,
             reports=self._state_mapping_sheet_service,
+            get_app_config=self._config_service.get_app_config,
         )
 
         self._tenant_providers_config_flow = TenantProvidersConfig(
