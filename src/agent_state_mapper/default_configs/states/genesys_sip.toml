@@ -1,10 +1,18 @@
 [provider]
 name = "genesys_sip"
 
-aliases = ["genesys_sip_acd","id_genesys_acd"]
+aliases = ["genesys_sip_acd", "id_genesys_acd"]
 
-base_states = ["BUSY","LOGGED_OUT","AFTERCALLWORK","NOT_READY","READY","HOLD","CALL_CONSULT"]
-on_call_states = ["BUSY","CALL_CONSULT","HOLD"]
+base_states = [
+    "BUSY",
+    "LOGGED_OUT",
+    "AFTERCALLWORK",
+    "NOT_READY",
+    "READY",
+    "HOLD",
+    "CALL_CONSULT",
+]
+on_call_states = ["BUSY", "CALL_CONSULT", "HOLD"]
 
 [states]
 BUSY = "Talk"

@@ -1,9 +1,26 @@
 [provider]
 name = "amazon_connect"
 
-aliases = ["id_amazonconnect_acd","id_gias_amazon_connect","id_gias_amazon_connect_acd","id_gias_amazon_connect_jpmc_ida_acd"]
+aliases = [
+    "id_amazonconnect_acd",
+    "id_gias_amazon_connect",
+    "id_gias_amazon_connect_acd",
+    "id_gias_amazon_connect_jpmc_ida_acd",
+]
 
-base_states = ["Ready", "Not Ready", "Talk", "Hold", "ACW", "Hold","Ringing","Out-Ringing","Out-Talk","Out-Hold","Out-ACW"]
+base_states = [
+    "Ready",
+    "Not Ready",
+    "Talk",
+    "Hold",
+    "ACW",
+    "Hold",
+    "Ringing",
+    "Out-Ringing",
+    "Out-Talk",
+    "Out-Hold",
+    "Out-ACW",
+]
 on_call_states = ["Talk", "Hold"]
 
 [states]
@@ -11,10 +28,10 @@ on_call_states = ["Talk", "Hold"]
 Ready = "Ready"
 Ringing = "Default"
 Talk = "Talk"
-Hold  = "Hold"
-ACW  = "ACW"
+Hold = "Hold"
+ACW = "ACW"
 Out-Ringing = "Default"
-Out-Talk  = "Talk"
+Out-Talk = "Talk"
 Out-Hold = "Hold"
 Out-ACW = "ACW"
 

@@ -4,11 +4,24 @@ name = "avaya_acc"
 
 aliases = ["id_avaya_aacc_acd"]
 
-base_states = ["Active", "Logged In", "Busy", "Idle", "Break", "Not Ready", "Emergency", "Hold", "After Call Work", "Logged Out", "Reserved", "Call Present"]
+base_states = [
+    "Active",
+    "Logged In",
+    "Busy",
+    "Idle",
+    "Break",
+    "Not Ready",
+    "Emergency",
+    "Hold",
+    "After Call Work",
+    "Logged Out",
+    "Reserved",
+    "Call Present",
+]
 on_call_states = ["Busy", "Hold"]
 
 [states]
-Active  = "Ready"
+Active = "Ready"
 "Logged In" = "Logged In"
 Busy = "Talk"
 Idle = "Not Ready"

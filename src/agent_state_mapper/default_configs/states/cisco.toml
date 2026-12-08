@@ -1,10 +1,20 @@
 [provider]
 name = "cisco"
 
-aliases = ["id_cisco","id_cisco_acd","id_cisco_acd_papi"]
+aliases = ["id_cisco", "id_cisco_acd", "id_cisco_acd_papi"]
 
-base_states = ["Logged Out","Not Ready","Ready","Talking","After Call Work","Hold","Reserved","Call Consult","Call Consult (Held)"]
-on_call_states = ["Talking","Call Consult","Call Consult (Held)","Hold"]
+base_states = [
+    "Logged Out",
+    "Not Ready",
+    "Ready",
+    "Talking",
+    "After Call Work",
+    "Hold",
+    "Reserved",
+    "Call Consult",
+    "Call Consult (Held)",
+]
+on_call_states = ["Talking", "Call Consult", "Call Consult (Held)", "Hold"]
 
 [states]
 "Logged Out" = "Logged Out"

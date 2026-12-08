@@ -1,6 +1,14 @@
 [provider]
 name = "avaya"
-aliases = ["id_gias_avaya_acd","id_gias_avaya_acd","avaya_latest","id_avaya","id_avaya_acd","id_avaya_gias_acd","id_avaya_papi"]
+aliases = [
+  "id_gias_avaya_acd",
+  "id_gias_avaya_acd",
+  "avaya_latest",
+  "id_avaya",
+  "id_avaya_acd",
+  "id_avaya_gias_acd",
+  "id_avaya_papi",
+]
 base_states = [
   "LoggedIn",
   "LoggedOut",
@@ -25,7 +33,7 @@ on_call_states = [
   "AgentHold",
   "Out-AgentHold",
   "AgentConsult",
-  "Out-AgentConsult"
+  "Out-AgentConsult",
 ]
 
 [states]
