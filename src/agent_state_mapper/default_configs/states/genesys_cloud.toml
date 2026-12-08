@@ -30,9 +30,9 @@ base_states = [
 ]
 on_call_states = [
     "INTERACTION",
+    "OUTBOUND_INTERACTION",
     "HOLD",
     "CONSULT",
-    "OUTBOUND_ACW",
     "OUTBOUND_HOLD",
     "OUTBOUND_CONSULT",
 ]

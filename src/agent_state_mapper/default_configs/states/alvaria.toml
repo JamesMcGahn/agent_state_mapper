@@ -37,6 +37,7 @@ on_call_states = [
     "Out-Hold",
     "Consult",
     "Out-Consult",
+    "MultiLine",
 ]
 
 [states]

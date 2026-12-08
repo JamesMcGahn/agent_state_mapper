@@ -2,7 +2,6 @@
 name = "avaya"
 aliases = [
   "id_gias_avaya_acd",
-  "id_gias_avaya_acd",
   "avaya_latest",
   "id_avaya",
   "id_avaya_acd",
@@ -46,7 +45,7 @@ Out-AgentWorkingAfterCall = "ACW"
 Unknown = "Default"
 Other = "Default"
 AgentBusy = "Talk"
-Out-AgentBusy = "Outbound"
+Out-AgentBusy = "Talk"
 AgentHold = "Hold"
 Out-AgentHold = "Hold"
 Ringing = "Default"
@@ -75,7 +74,7 @@ aux = "0"
 target = "Talk"
 
 [[state_aux_mappings]]
-state = "Hold"
+state = "AgentHold"
 aux = "0"
 target = "Hold"
 

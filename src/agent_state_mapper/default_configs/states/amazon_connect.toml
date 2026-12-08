@@ -21,7 +21,7 @@ base_states = [
     "Out-Hold",
     "Out-ACW",
 ]
-on_call_states = ["Talk", "Hold"]
+on_call_states = ["Talk", "Hold", "Out-Talk", "Out-Hold"]
 
 [states]
 "Not Ready" = "Not Ready"

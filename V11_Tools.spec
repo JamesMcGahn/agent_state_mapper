@@ -14,7 +14,7 @@ default_configs = project_root / 'src/agent_state_mapper/default_configs'
 required_configs = (
     'app/app_config.toml',
     'states/common.toml',
-    'states/avaya.toml',
+    *(f"states/{name}" for name in provider_files),
 )
 missing_configs = [
     str(default_configs / name)
