@@ -13,6 +13,7 @@ from .app_config import AppConfig
 from ...models.config import AppSettings, StateSettings
 from ...errors import ConfigError
 from tomllib import TOMLDecodeError
+from ...default_configs.states.provider_files import PROVIDER_FILES
 
 T = TypeVar("T")
 
@@ -75,7 +76,7 @@ class ConfigService:
         )
 
     def load_state_provider_config(self) -> list[ProviderStates]:
-        providers_files = ("avaya.toml",)
+        providers_files = PROVIDER_FILES
         providers = []
         for provider in providers_files:
             provider_dc = self._load_config_helper(

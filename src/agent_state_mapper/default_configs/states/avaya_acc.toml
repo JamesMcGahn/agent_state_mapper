@@ -1,0 +1,24 @@
+
+[provider]
+name = "avaya_acc"
+
+aliases = ["id_avaya_aacc_acd"]
+
+base_states = ["Active", "Logged In", "Busy", "Idle", "Break", "Not Ready", "Emergency", "Hold", "After Call Work", "Logged Out", "Reserved", "Call Present"]
+on_call_states = ["Busy", "Hold"]
+
+[states]
+Active  = "Ready"
+"Logged In" = "Logged In"
+Busy = "Talk"
+Idle = "Not Ready"
+Break = "Break"
+"Not Ready" = "Not Ready"
+Emergency = "System Issue"
+Hold = "Hold"
+"After Call Work" = "ACW"
+"Logged Out" = "Logged Out"
+Reserved = "Not Ready"
+"Call Present" = "Not Ready"
+
+[[state_aux_mappings]]

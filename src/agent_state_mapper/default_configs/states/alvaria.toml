@@ -1,0 +1,33 @@
+[provider]
+name = "alvaria"
+
+aliases = ["id_alvaria_acd"]
+
+base_states = ["Active","Out-Active","Idle","Not Ready","Park","Out-Park","Pending Active","ACW","Out-ACW","Hold","Out-Hold","Preview","Consult","Out-Consult","Offline","MultiLine","Uninitialized","Park Warning","Wrap Warning","Reserved","User Cleared","Disconnected"]
+on_call_states = ["Active", "Out-Active","Park","Out-Park","Park Warning","Hold","Out-Hold","Consult","Out-Consult"]
+
+[states]
+Active = "Talk"
+"Out-Active" = "Talk"
+Idle   = "Not Ready"
+"Not Ready"  = "Not Ready"
+Park = "Hold"
+Out-Park = "Hold"
+"Pending Active" = "Not Ready"
+ACW = "ACW"
+Out-ACW = "ACW"
+Hold = "Hold"
+Out-Hold = "Hold"
+Preview = "Not Ready"
+Consult = "Consult"
+Out-Consult = "Consult"
+Offline = "Logged Out"
+MultiLine = "Talk"
+Uninitialized = "Start Up"
+"Park Warning" = "Hold"
+"Wrap Warning" = "ACW"
+Reserved = "Not Ready"
+"User Cleared" = "Logged Out"
+Disconnected = "System Issue"
+
+[[state_aux_mappings]]

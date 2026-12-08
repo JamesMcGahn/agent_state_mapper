@@ -1,0 +1,20 @@
+[provider]
+name = "cisco"
+
+aliases = ["id_cisco","id_cisco_acd","id_cisco_acd_papi"]
+
+base_states = ["Logged Out","Not Ready","Ready","Talking","After Call Work","Hold","Reserved","Call Consult","Call Consult (Held)"]
+on_call_states = ["Talking","Call Consult","Call Consult (Held)","Hold"]
+
+[states]
+"Logged Out" = "Logged Out"
+"Not Ready" = "Not Ready"
+Ready = "Ready"
+Talking = "Talk"
+"After Call Work" = "ACW"
+Hold = "Hold"
+Reserved = "Default"
+"Call Consult" = "Consult"
+"Call Consult (Held)" = "Hold"
+
+[[state_aux_mappings]]

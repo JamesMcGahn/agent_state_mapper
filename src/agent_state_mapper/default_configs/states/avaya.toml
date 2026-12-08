@@ -1,6 +1,6 @@
 [provider]
 name = "avaya"
-aliases = ["id_gias_avaya_acd"]
+aliases = ["id_gias_avaya_acd","id_gias_avaya_acd","avaya_latest","id_avaya","id_avaya_acd","id_avaya_gias_acd","id_avaya_papi"]
 base_states = [
   "LoggedIn",
   "LoggedOut",
@@ -47,3 +47,51 @@ AgentConsult = "Consult"
 Out-AgentConsult = "Consult"
 
 [[state_aux_mappings]]
+state = "AgentReady"
+aux = "0"
+target = "Ready"
+
+[[state_aux_mappings]]
+state = "AgentNotReady"
+aux = "0"
+target = "Not Ready"
+
+[[state_aux_mappings]]
+state = "AgentBusy"
+aux = "0"
+target = "Talk"
+
+[[state_aux_mappings]]
+state = "Out-AgentBusy"
+aux = "0"
+target = "Talk"
+
+[[state_aux_mappings]]
+state = "Hold"
+aux = "0"
+target = "Hold"
+
+[[state_aux_mappings]]
+state = "Out-AgentHold"
+aux = "0"
+target = "Hold"
+
+[[state_aux_mappings]]
+state = "AgentWorkingAfterCall"
+aux = "0"
+target = "ACW"
+
+[[state_aux_mappings]]
+state = "Out-AgentWorkingAfterCall"
+aux = "0"
+target = "ACW"
+
+[[state_aux_mappings]]
+state = "AgentConsult"
+aux = "0"
+target = "Consult"
+
+[[state_aux_mappings]]
+state = "Out-AgentConsult"
+aux = "0"
+target = "Consult"

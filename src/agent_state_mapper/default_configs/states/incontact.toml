@@ -1,0 +1,18 @@
+[provider]
+name = "incontact"
+
+aliases = ["id_incontact_acd","id_incontact_papi"]
+
+base_states = ["Available","Unavailable","InboundContact","OutboundContact","AfterCallWork","Hold","Unknown"]
+on_call_states = ["InboundContact","OutboundContact", "Hold"]
+
+[states]
+Available = "Ready"
+Unavailable  = "Not Ready"
+InboundContact = "Talk"
+OutboundContact = "Talk"
+AfterCallWork  = "ACW"
+Hold = "Hold"
+Unknown = "Default"
+
+[[state_aux_mappings]]
