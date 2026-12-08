@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .util import FileUtil
 from datetime import datetime
+from shutil import copyfile
 
 
 class BaseFile:
@@ -54,3 +55,14 @@ class BaseFile:
             / timestamp_str
             / f"report_{file_name}_{timestamp_str}{file_ext}"
         )
+
+    def copy(self, source: Path, destination: Path) -> Path:
+        try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            copyfile(source, destination)
+        except OSError:
+            self._cli.print_error(f"Could not copy {source} to {destination}")
+            raise
+
+        self._cli.print_status(f"File Successfully saved {destination}")
+        return destination

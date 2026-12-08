@@ -137,7 +137,7 @@ class ConfigService:
                     problem_path = external_path.with_name(f"problem_{file_name}")
                     external_path.rename(problem_path)
                     self._cli.print_warn(f"Renamed problem file as {problem_path.name}")
-                self._toml_file_service.write(raw_config, external_path)
+                self._toml_file_service.copy(default_path, external_path)
 
         self._cli.print_status(f"{type_name} config: {file_name} Successfully Loaded.")
         return data_class
