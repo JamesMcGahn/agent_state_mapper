@@ -71,7 +71,9 @@ class TenantACDMappingFlow:
             day_range,
         )
 
-        providers_state_mapping = self._get_state_mapping_analyses(providers_analysis)
+        pruned_provider_analysis = self._check_providers_for_missing_observed(providers_analysis)
+
+        providers_state_mapping = self._get_state_mapping_analyses(pruned_provider_analysis)
 
         output_path = self._reports.get_output_path(
             file_name=f"{tenant_selection.tenant.name}_v11_state_mapping",
@@ -88,6 +90,21 @@ class TenantACDMappingFlow:
             self._state_mapping_analyzer.analyze(provider_analysis)
             for provider_analysis in providers_analysis
         ]
+
+    def _check_providers_for_missing_observed(self,providers_results: list[ProviderAnalysis] ):
+        pruned_provider_list = []
+        for provider in providers_results:
+            if  not len(provider.observed_states.states):
+                provider_name_guid = f"{provider.provider.name} - {provider.provider.provider_type} - {provider.provider.guid}"
+                user_response = self._prompts.prompt_user_for_provider_inclusion(provider_name_guid)
+                if user_response:
+                    self._cli.print_info(f"Including {provider_name_guid} in mapping. Provider Intracall States, Base States and State/Aux pairs (from config file) will be mapped.")
+                    pruned_provider_list.append(provider)
+                else:
+                    self._cli.print_info(f"Excluding {provider_name_guid} in mapping. No States will be mapped.")
+            else:
+                pruned_provider_list.append(provider)
+        return pruned_provider_list
 
     def _get_distinct_states_call_providers(
         self,
