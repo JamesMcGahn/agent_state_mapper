@@ -7,6 +7,7 @@ if TYPE_CHECKING:
     from ...models.provider import Provider
     from ...services.provider import ProviderResolver
     from ...models.intra import StateResult
+    from ...models.elk import StatesResult as ElkStateResult
     from ...services.state_mapping import StateMappingAnalyzer, StateMappingSheetService
     from ...models.config import AppSettings
     from ...prompts import Prompts
@@ -58,22 +59,19 @@ class TenantACDMappingFlow:
                 "Skipping IntraCall Mappings as could not find IntraCall Provider."
             )
 
-        day_range = self._get_app_config().elk_query_days
-
-        response = self._prompts.prompt_user_to_change_elk_days(day_range)
-
-        day_range = day_range if response == 0 else response
-
-        providers_analysis = self._get_distinct_states_call_providers(
+        providers_analysis = self._build_provider_analyses(
             tenant_selection,
             call_providers.acd_providers,
             intra_call_mappings,
-            day_range,
         )
 
-        pruned_provider_analysis = self._check_providers_for_missing_observed(providers_analysis)
+        pruned_provider_analysis = self._check_providers_for_missing_observed(
+            providers_analysis
+        )
 
-        providers_state_mapping = self._get_state_mapping_analyses(pruned_provider_analysis)
+        providers_state_mapping = self._get_state_mapping_analyses(
+            pruned_provider_analysis
+        )
 
         output_path = self._reports.get_output_path(
             file_name=f"{tenant_selection.tenant.name}_v11_state_mapping",
@@ -85,45 +83,25 @@ class TenantACDMappingFlow:
             output_path=output_path,
         )
 
-    def _get_state_mapping_analyses(self, providers_analysis: list[ProviderAnalysis]):
-        return [
-            self._state_mapping_analyzer.analyze(provider_analysis)
-            for provider_analysis in providers_analysis
-        ]
-
-    def _check_providers_for_missing_observed(self,providers_results: list[ProviderAnalysis] ):
-        pruned_provider_list = []
-        for provider in providers_results:
-            if  not len(provider.observed_states.states):
-                provider_name_guid = f"{provider.provider.name} - {provider.provider.provider_type} - {provider.provider.guid}"
-                user_response = self._prompts.prompt_user_for_provider_inclusion(provider_name_guid)
-                if user_response:
-                    self._cli.print_info(f"Including {provider_name_guid} in mapping. Provider Intracall States, Base States and State/Aux pairs (from config file) will be mapped.")
-                    pruned_provider_list.append(provider)
-                else:
-                    self._cli.print_info(f"Excluding {provider_name_guid} in mapping. No States will be mapped.")
-            else:
-                pruned_provider_list.append(provider)
-        return pruned_provider_list
-
-    def _get_distinct_states_call_providers(
+    def _build_provider_analyses(
         self,
         tenant_selection: TenantSelection,
         call_providers: list[Provider],
-        intra_call_mappings: StateResult,
-        day_range: int,
+        intra_call_mappings: StateResult | None,
     ) -> list[ProviderAnalysis]:
         providers_result = []
+
+        day_range = self._get_day_range_for_elk()
 
         for index, provider in enumerate(call_providers, start=1):
             self._cli.print_status(
                 f"Provider {index}/{len(call_providers)}: {provider.name}"
             )
-            observed_states = self._elk_service.distinct_acd_states(
-                tenant_selection=tenant_selection,
-                provider_instance=provider,
-                day_range=day_range,
+
+            observed_states = self._get_distinct_states_elk(
+                tenant_selection, provider, day_range
             )
+
             try:
                 provider_resolution = self._provider_resolver.resolve(
                     provider=provider, observed_states=observed_states
@@ -142,3 +120,49 @@ class TenantACDMappingFlow:
                 )
             )
         return providers_result
+
+    def _get_day_range_for_elk(self) -> int:
+        day_range = self._get_app_config().elk_query_days
+
+        response = self._prompts.prompt_user_to_change_elk_days(day_range)
+
+        return day_range if response == 0 else response
+
+    def _get_distinct_states_elk(
+        self, tenant_selection: TenantSelection, provider: Provider, day_range: int
+    ) -> ElkStateResult:
+
+        return self._elk_service.distinct_acd_states(
+            tenant_selection=tenant_selection,
+            provider_instance=provider,
+            day_range=day_range,
+        )
+
+    def _get_state_mapping_analyses(self, providers_analysis: list[ProviderAnalysis]):
+        return [
+            self._state_mapping_analyzer.analyze(provider_analysis)
+            for provider_analysis in providers_analysis
+        ]
+
+    def _check_providers_for_missing_observed(
+        self, providers_results: list[ProviderAnalysis]
+    ):
+        pruned_provider_list = []
+        for provider in providers_results:
+            if not len(provider.observed_states.states):
+                provider_name_guid = f"{provider.provider.name} - {provider.provider.provider_type} - {provider.provider.guid}"
+                user_response = self._prompts.prompt_user_for_provider_inclusion(
+                    provider_name_guid
+                )
+                if user_response:
+                    self._cli.print_info(
+                        f"Including {provider_name_guid} in mapping. Provider Intracall States, Base States and State/Aux pairs (from config file) will be mapped."
+                    )
+                    pruned_provider_list.append(provider)
+                else:
+                    self._cli.print_info(
+                        f"Excluding {provider_name_guid} in mapping. No States will be mapped."
+                    )
+            else:
+                pruned_provider_list.append(provider)
+        return pruned_provider_list
