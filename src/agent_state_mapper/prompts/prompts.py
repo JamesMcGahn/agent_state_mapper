@@ -1,9 +1,11 @@
+from ..models.states import ProviderStates
+
+from questionary import Choice
+
+from ..__version__ import __version__
 from ..cli import CLI
 from ..enums.menus import MAIN_RUN_MENU, V10_RUN_MENU, V11_RUN_MENU
-
-from ..models.intra import Node, Tenant, NameSpace
-from questionary import Choice
-from ..__version__ import __version__
+from ..models.intra import NameSpace, Node, Tenant
 
 
 class Prompts:
@@ -109,3 +111,19 @@ class Prompts:
             return False
 
         return response
+
+    def prompt_user_for_provider_resolution(
+        self, provider_configs: list[ProviderStates]
+    ) -> str | None:
+        provider_list = [
+            Choice(title=provider.name, value=provider.name)
+            for provider in provider_configs
+        ]
+        provider_list.append(Choice(title="None of the above", value=None))
+        provider_selection = self.cli.select(
+            "Select Provider to resolve to:", provider_list
+        )
+        if provider_selection is None:
+            raise KeyboardInterrupt
+
+        return provider_selection

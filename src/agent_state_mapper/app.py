@@ -121,7 +121,9 @@ class App:
             cli=self.cli, db=self._sql_conn_manager, worker=self._provider_query
         )
         self._provider_resolver = ProviderResolver(
-            cli=self.cli, get_configs=self._config_service.get_state_config
+            cli=self.cli,
+            prompts=self.prompts,
+            get_configs=self._config_service.get_state_config,
         )
         # -----ELK-------
         self._elk_api = ELKAPI(
