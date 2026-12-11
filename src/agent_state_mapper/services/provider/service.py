@@ -83,6 +83,36 @@ class ProviderService:
         finally:
             self.db.disconnect()
 
+    def fetch_state_rule_usage(
+        self,
+        tenant_selection: TenantSelection,
+        acd_provider: Provider,
+    ) -> StateResult:
+        node = tenant_selection.node
+        db_settings = DBSettings(
+            server=node.db_server,
+            database=node.mt_db,
+            user_name=node.db_user_name,
+            password=node.db_password,
+        )
+        self.db.connect(db_settings)
+        try:
+
+            self.cli.print_status(
+                f"Querying {acd_provider.name} for states used in rules. "
+            )
+            mapped_states = self.worker.fetch_state_rule_usage(
+                self.db, tenant_selection, acd_provider.guid
+            )
+
+            self.cli.print_status(
+                f"Receieved {len(mapped_states)} States used in rules for {acd_provider.name}."
+            )
+
+            return StateResult(provider=acd_provider, states=mapped_states)
+        finally:
+            self.db.disconnect()
+
     def fetch_all_providers(
         self, tenant_selection: TenantSelection
     ) -> ProvidersByCategory:

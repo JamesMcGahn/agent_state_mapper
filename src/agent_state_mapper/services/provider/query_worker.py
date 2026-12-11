@@ -171,6 +171,19 @@ class ProviderQueryWorker:
             if record
         ]
 
+    def fetch_state_rule_usage(
+        self, db: DBConnect, tenant_selection: TenantSelection, provider_guid: str
+    ) -> list[State]:
+        tenant = tenant_selection.tenant
+        state_in_rules = []
+        for record in self.dal.fetch_state_rule_usage(
+            db, tenant.tenant_id, provider_guid
+        ):
+            _, state, aux, usage_count = record
+
+            state_in_rules.append(State(state=state, aux="" if aux is None else aux))
+        return state_in_rules
+
     def _parse_state_mappings(self, state_mappings: str) -> list[tuple[str, State]]:
         mappings = []
 
