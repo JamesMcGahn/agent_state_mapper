@@ -3,19 +3,17 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ...db import SQLConnectionManager
+    from ...db import DBConnect
     from ...models.intra import TenantSelection
     from .query_worker import TenantCleanupAuditQueryWorker
     from ...cli import CLI
 
 from ...models.intra import TenantCleanupAuditResult
-from ...enums.db_name import DB_NAME
+from ...models.db import DBSettings
 
 
 class TenantCleanUpAuditService:
-    def __init__(
-        self, cli: CLI, db: SQLConnectionManager, worker: TenantCleanupAuditQueryWorker
-    ):
+    def __init__(self, cli: CLI, db: DBConnect, worker: TenantCleanupAuditQueryWorker):
         self.cli = cli
         self.db = db
         self.worker = worker
@@ -25,7 +23,13 @@ class TenantCleanUpAuditService:
     ) -> TenantCleanupAuditResult:
         tenant = tenant_selection.tenant
         node = tenant_selection.node
-        self.db.connect(node, DB_NAME.MT)
+        db_settings = DBSettings(
+            server=node.db_server,
+            database=node.mt_db,
+            user_name=node.db_user_name,
+            password=node.db_password,
+        )
+        self.db.connect(db_settings)
         try:
             self.cli.print_status(
                 f"Querying {tenant.name} for Not In Use User Filters."

@@ -1,0 +1,31 @@
+[provider]
+name = "genesys_psdk"
+aliases = [
+    "id_genesys_psdk",
+    "id_gias_genesys_papi",
+    "id_gias_genesys_papi2",
+    "id_gias_genesys_acd",
+    "Genesys_ACD",
+    "Genesys_ACD_api",
+]
+base_states = [
+    "BUSY",
+    "LOGGED_OUT",
+    "AFTERCALLWORK",
+    "NOT_READY",
+    "READY",
+    "HOLD",
+    "CALL_CONSULT",
+]
+on_call_states = ["BUSY", "CALL_CONSULT", "HOLD"]
+
+[states]
+BUSY = "Talk"
+LOGGED_OUT = "Logged Out"
+AFTERCALLWORK = "ACW"
+NOT_READY = "Not Ready"
+READY = "Ready"
+HOLD = "Hold"
+CALL_CONSULT = "Consult"
+
+[[state_aux_mappings]]

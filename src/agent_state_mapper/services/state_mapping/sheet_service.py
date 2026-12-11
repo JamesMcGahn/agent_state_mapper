@@ -35,8 +35,10 @@ class StateMappingSheetService(SheetService):
                     "ProviderState",
                     "AuxCode",
                     "IsOnCallState (TRUE/FALSE)",
-                    "Source",
+                    "State Source",
+                    "Mapping Source",
                     "Needs Review",
+                    "Reason",
                 ],
                 providers_mappings,
             ),
@@ -69,16 +71,18 @@ class StateMappingSheetService(SheetService):
     ) -> list[list[CellValue]]:
 
         records = result.mappings
-        provider_guid = result.analysis.provider.guid_underscored
+        provider_name = result.analysis.provider.name
         row_data = [
             [
-                provider_guid,
+                provider_name,
                 record.target,
                 record.state.state,
                 record.state.aux,
                 record.is_on_call,
                 record.source,
+                record.mapping_source,
                 record.needs_review,
+                record.reason if record.reason is not None else "",
             ]
             for record in sorted(
                 records,

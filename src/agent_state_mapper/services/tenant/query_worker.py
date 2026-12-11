@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .dal import TenantDAL
-    from ...db import SQLConnectionManager
+    from ...db import DBConnect
     from ...cli import CLI
 
 from ...models.intra import Tenant
@@ -16,7 +16,7 @@ class TenantQueryWorker:
         self.cli = cli
         self.dal = dal
 
-    def run(self, db: SQLConnectionManager) -> list[Tenant]:
+    def run(self, db: DBConnect) -> list[Tenant]:
         tenants = []
         for name, tenant_id in self.dal.fetch_tenant_rows(db):
             if type(tenant_id) not in (int, str):

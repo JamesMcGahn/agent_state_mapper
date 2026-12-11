@@ -6,15 +6,19 @@ import os
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_all
+from runpy import run_path
 
+provider_files = run_path(
+    str(default_configs / "states" / "provider_files.py")
+)["PROVIDER_FILES"]
 
 # Resolve build inputs relative to this spec, including Git-ignored defaults.
 project_root = Path(SPECPATH)
 default_configs = project_root / 'src/agent_state_mapper/default_configs'
 required_configs = (
-    'app/default_config.toml',
+    'app/app_config.toml',
     'states/common.toml',
-    'states/avaya.toml',
+    *(f"states/{name}" for name in provider_files),
 )
 missing_configs = [
     str(default_configs / name)

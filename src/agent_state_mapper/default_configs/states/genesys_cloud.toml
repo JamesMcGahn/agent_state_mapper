@@ -1,0 +1,60 @@
+[provider]
+name = "genesys_cloud"
+
+aliases = [
+    "id_genesys_cloud",
+    "id_genesys_cloud_acd",
+    "id_genesys_gias_cloud_acd",
+    "intradiem_gias_genesys_cloud_acd",
+]
+
+base_states = [
+    "AVAILABLE",
+    "BUSY",
+    "AWAY",
+    "BREAK",
+    "MEAL",
+    "MEETING",
+    "TRAINING",
+    "IDLE",
+    "INTERACTION",
+    "LoggedOut",
+    "ACW",
+    "HOLD",
+    "CONSULT",
+    "OutOfOffice",
+    "OUTBOUND_INTERACTION",
+    "OUTBOUND_ACW",
+    "OUTBOUND_HOLD",
+    "OUTBOUND_CONSULT",
+]
+on_call_states = [
+    "INTERACTION",
+    "OUTBOUND_INTERACTION",
+    "HOLD",
+    "CONSULT",
+    "OUTBOUND_HOLD",
+    "OUTBOUND_CONSULT",
+]
+
+[states]
+AVAILABLE = "Ready"
+BUSY = "Not Ready"
+AWAY = "Not Ready"
+BREAK = "Break"
+MEAL = "Lunch"
+MEETING = "Meeting"
+TRAINING = "Training"
+IDLE = "Not Ready"
+INTERACTION = "Talk"
+LoggedOut = "Logged Out"
+ACW = "ACW"
+HOLD = "Hold"
+CONSULT = "Consult"
+OutOfOffice = "Logged Out"
+OUTBOUND_INTERACTION = "Talk"
+OUTBOUND_ACW = "ACW"
+OUTBOUND_HOLD = "Hold"
+OUTBOUND_CONSULT = "Consult"
+
+[[state_aux_mappings]]

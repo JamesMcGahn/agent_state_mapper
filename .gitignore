@@ -228,10 +228,12 @@ __marimo__/
 acd_state.py
 
 # config
-# Ignore default config files, but allow directories and examples
-/src/agent_state_mapper/default_configs/**
-!/src/agent_state_mapper/default_configs/**/
-!/src/agent_state_mapper/default_configs/**/*_example.toml
+# Track bundled state mappings and only the example app config.
+/src/agent_state_mapper/default_configs/*
+!/src/agent_state_mapper/default_configs/states/
+!/src/agent_state_mapper/default_configs/app/
+/src/agent_state_mapper/default_configs/app/*
+!/src/agent_state_mapper/default_configs/app/default_config_example.toml
 
 # Ignore local runtime configs
 /config/

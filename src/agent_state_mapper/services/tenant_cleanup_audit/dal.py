@@ -3,12 +3,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ...db import SQLConnectionManager
+    from ...db import DBConnect
 
 
 class TenantCleanupAuditDAL:
 
-    def fetch_not_inuse_user_filters(self, db: SQLConnectionManager, tenant_id: int):
+    def fetch_not_inuse_user_filters(self, db: DBConnect, tenant_id: int):
 
         QUERY = """
         SET NOCOUNT ON
@@ -64,7 +64,7 @@ class TenantCleanupAuditDAL:
         rows = db.fetch_all(QUERY, (tenant_id,))
         return [(str(row[0])) for row in rows]
 
-    def fetch_not_inuse_task_filters(self, db: SQLConnectionManager, tenant_id: int):
+    def fetch_not_inuse_task_filters(self, db: DBConnect, tenant_id: int):
         QUERY = """
             SET NOCOUNT ON
 
@@ -117,9 +117,7 @@ class TenantCleanupAuditDAL:
         rows = db.fetch_all(QUERY, (tenant_id,))
         return [(str(row[0])) for row in rows]
 
-    def fetch_not_inuse_custom_attributes(
-        self, db: SQLConnectionManager, tenant_id: int
-    ):
+    def fetch_not_inuse_custom_attributes(self, db: DBConnect, tenant_id: int):
         QUERY = """
             SET NOCOUNT ON
 
@@ -291,7 +289,7 @@ class TenantCleanupAuditDAL:
         rows = db.fetch_all(QUERY, (tenant_id,))
         return [(str(row[0])) for row in rows]
 
-    def fetch_paused_rules(self, db: SQLConnectionManager, tenant_id: int):
+    def fetch_paused_rules(self, db: DBConnect, tenant_id: int):
         QUERY = """
             DECLARE @tenant_id INT = ?;
 
@@ -304,7 +302,7 @@ class TenantCleanupAuditDAL:
         rows = db.fetch_all(QUERY, (tenant_id,))
         return [(str(row[0]), row[1]) for row in rows]
 
-    def fetch_assigment_filters(self, db: SQLConnectionManager, tenant_id: int):
+    def fetch_assigment_filters(self, db: DBConnect, tenant_id: int):
         QUERY = """
             SET NOCOUNT ON
             SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED

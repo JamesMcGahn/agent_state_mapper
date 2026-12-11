@@ -4,10 +4,12 @@ from typing import TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:
     from ...cli import CLI
+    from ...prompts import Prompts
     from ...models.config import StateSettings
-    from ...models.intra import Provider
+    from ...models.provider import Provider
     from ...models.elk import StatesResult
     from ...models.states import ProviderStates
+
 
 from ...models.states import ProviderResolution
 from ...enums import PROVIDER_MATCH_BY
@@ -16,9 +18,12 @@ from ...errors import UnresolvedProviderError
 
 class ProviderResolver:
 
-    def __init__(self, cli: CLI, get_configs: Callable[[], StateSettings]):
+    def __init__(
+        self, cli: CLI, prompts: Prompts, get_configs: Callable[[], StateSettings]
+    ):
         self._cli = cli
         self._get_configs = get_configs
+        self._prompt = prompts
 
     def resolve(
         self, provider: Provider, observed_states: StatesResult
@@ -40,9 +45,25 @@ class ProviderResolver:
         )
 
         if not matches:
-            msg = f"Could not find matching provider for {provider.name} - {provider.guid}"
-            self._cli.print_error(msg)
-            raise UnresolvedProviderError(msg)
+            selected_provider = self._prompt_for_manual_match(
+                provider, provider_configs
+            )
+
+            if selected_provider is None:
+                raise UnresolvedProviderError(msg)
+
+            matched_states, unexpected_states, needs_review, match_percentage = (
+                self._find_matched_states(selected_provider, observed_states)
+            )
+            return ProviderResolution(
+                provider=provider,
+                config=selected_provider,
+                matched_by=PROVIDER_MATCH_BY.MANUAL,
+                matched_states=matched_states,
+                unexpected_states=unexpected_states,
+                needs_review=needs_review,
+                match_percentage=match_percentage,
+            )
 
         if len(matches) == 1:
             match_winner = matches[0]
@@ -52,14 +73,45 @@ class ProviderResolver:
 
         matches.sort(key=lambda candidate: candidate.match_percentage, reverse=True)
         match_winner = matches[0]
-        if matches[0].match_percentage - matches[1].match_percentage > 5:
+        if matches[0].match_percentage - matches[1].match_percentage > 10:
             msg = f"Resolved Provider {provider.name} - {provider.guid} as {match_winner.config.name}."
             self._cli.print_info(msg)
             return match_winner
 
+        selected_provider = self._prompt_for_manual_match(provider, provider_configs)
+
+        if selected_provider is None:
+            raise UnresolvedProviderError(msg)
+
+        matched_states, unexpected_states, needs_review, match_percentage = (
+            self._find_matched_states(selected_provider, observed_states)
+        )
+        return ProviderResolution(
+            provider=provider,
+            config=selected_provider,
+            matched_by=PROVIDER_MATCH_BY.MANUAL,
+            matched_states=matched_states,
+            unexpected_states=unexpected_states,
+            needs_review=needs_review,
+            match_percentage=match_percentage,
+        )
+
+    def _prompt_for_manual_match(
+        self, provider: Provider, provider_states: list[ProviderStates]
+    ) -> ProviderStates | None:
         msg = f"Could not find matching provider for {provider.name} - {provider.guid}"
         self._cli.print_error(msg)
-        raise UnresolvedProviderError(msg)
+        provider_selection = self._prompt.prompt_user_for_provider_resolution(
+            provider_states
+        )
+
+        for provider_config in provider_states:
+            if provider_selection == provider_config.name:
+                msg = f"Resolved Provider {provider.name} - {provider.guid} as {provider_config.name}."
+                self._cli.print_info(msg)
+                return provider_config
+
+        return None
 
     def _find_matched_provider_by_alias(
         self,

@@ -1,4 +1,32 @@
-[nodes.Node03]
+[v11]
+[v11.namespaces.usmt1]
+namespace_db = "c"
+tenant_db = "c"
+db_server = "a"
+db_user_name = "a"
+db_password = "a"
+
+[v10]
+elk_query_days = 7
+[v10.nodes.Node03]
+mt_db = "a"
+tenant_db = "a"
+db_server = "a"
+db_user_name = "a"
+db_password = "a"
+elk_endpoint = "a"
+elk_api_key = "a"
+
+[v10.nodes.Node05]
+mt_db = "b"
+tenant_db = "b"
+db_server = "b"
+db_user_name = ""
+db_password = ""
+elk_endpoint = "b"
+elk_api_key = "b"
+
+[v10.nodes.Node06]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -7,7 +35,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node05]
+[v10.nodes.Node07]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -16,7 +44,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node06]
+[v10.nodes.Node08]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -25,7 +53,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node07]
+[v10.nodes.Node09]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -34,7 +62,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node08]
+[v10.nodes.Node10]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -43,7 +71,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node09]
+[v10.nodes.Node12]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -52,7 +80,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node10]
+[v10.nodes.Node14]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -61,7 +89,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node12]
+[v10.nodes.Node15]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -70,7 +98,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node14]
+[v10.nodes.Node16]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -79,7 +107,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node15]
+[v10.nodes.Node17]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -88,7 +116,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node16]
+[v10.nodes.Node18]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -97,7 +125,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node17]
+[v10.nodes.Node19]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -106,7 +134,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node18]
+[v10.nodes.Node20]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -115,7 +143,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node19]
+[v10.nodes.Node21]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -124,7 +152,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node20]
+[v10.nodes.Node22]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -133,7 +161,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node21]
+[v10.nodes.Node23]
 mt_db = ""
 tenant_db = ""
 db_server = ""
@@ -142,25 +170,7 @@ db_password = ""
 elk_endpoint = ""
 elk_api_key = ""
 
-[nodes.Node22]
-mt_db = ""
-tenant_db = ""
-db_server = ""
-db_user_name = ""
-db_password = ""
-elk_endpoint = ""
-elk_api_key = ""
-
-[nodes.Node23]
-mt_db = ""
-tenant_db = ""
-db_server = ""
-db_user_name = ""
-db_password = ""
-elk_endpoint = ""
-elk_api_key = ""
-
-[nodes.Node24]
+[v10.nodes.Node24]
 mt_db = ""
 tenant_db = ""
 db_server = ""

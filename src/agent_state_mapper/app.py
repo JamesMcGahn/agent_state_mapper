@@ -1,32 +1,17 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from .models.network import AccessToken
-
 from .services.config import AppConfig, ConfigService, StateConfig
 from .cli import CLI
 
 
 from requests import Session
 from .services.network import NetworkClient, NetworkThrottle
-from .enums import RUN_MENU
+from .enums.menus import V10_RUN_MENU, MAIN_RUN_MENU
 import sys
-from .workflows import (
-    Workflow,
-    TenantSelectionFlow,
-    TenantCleanUpAuditFlow,
-    TenantIDEAuditFlow,
-    TenantACDMappingFlow,
-)
+from .workflows.v10 import V10_Runner
 from .prompts import Prompts
-from .errors.network import (
-    NetworkResponseException,
-    RetryableNetworkException,
-    NotAuthenticatedException,
-)
 from .services.tenant import TenantService, TenantQueryWorker, TenantDAL
+from .services.tenant.v11 import V11TenantQueryWorker, V11TenantService, V11TenantDAL
 from .services.tenant_cleanup_audit import (
     TenantCleanUpAuditService,
     TenantCleanupAuditQueryWorker,
@@ -48,11 +33,19 @@ from .services.provider import (
 )
 
 from .services.state_mapping import StateMappingAnalyzer, StateMappingSheetService
-from .db import SQLConnectionManager
-from .models.intra import TenantSelection
-from .errors import TenantSelectionError
-from .errors.db import DBConnectionError
+from .db import SQLConnectionManager, MariaDBConnectionManager
 from .services.file import TomlFileService
+
+from .workflows.v10 import (
+    V10TenantSelectionFlow,
+    TenantACDMappingFlow,
+    TenantIDEAuditFlow,
+    TenantCleanUpAuditFlow,
+    TenantProvidersConfig,
+)
+
+from .workflows.v11 import V11_Runner, V11TenantSelectionFlow
+from .services.file import JSONFileService
 
 
 class App:
@@ -74,21 +67,10 @@ class App:
         self._http_session = Session()
         self._network_throttle = NetworkThrottle(self.cli)
         self._network_client = NetworkClient(self._http_session)
-
-        # self._gen_api = GenesysAPI(
-        #     self._network_client, self._network_throttle, self.cli
-        # )
         self.prompts = Prompts(self.cli)
-        # self.activity_code_analyzer = ActivityCodeAnalyze(self.cli)
-        # self.activity_code_reports = AnalyzeSheetService(self.cli)
-        # self.raw_payload_writer = RawPlayloadService(self.cli)
-
-        self._gen_token: AccessToken | None = None
-        # self._region: Region | None = None
-        # self._client_creds: ClientCredentials | None = None
-        self._user_tenant_selection: TenantSelection | None = None
-
+        self._json_file_service = JSONFileService(self.cli)
         self._sql_conn_manager = SQLConnectionManager(self.cli)
+        self._mariadb_conn_manager = MariaDBConnectionManager(self.cli)
         # -----SERVICES-----
         # -----TENANT-------
         self._tenant_dal = TenantDAL()
@@ -98,6 +80,17 @@ class App:
         self._tenant_service = TenantService(
             cli=self.cli, db=self._sql_conn_manager, worker=self._tenant_query_worker
         )
+
+        self._v11_tenant_dal = V11TenantDAL()
+        self._v11_tenant_query_worker = V11TenantQueryWorker(
+            cli=self.cli, dal=self._v11_tenant_dal
+        )
+        self._v11_tenant_service = V11TenantService(
+            cli=self.cli,
+            db=self._mariadb_conn_manager,
+            worker=self._v11_tenant_query_worker,
+        )
+
         # -----TENANT CLEANUP-------
         self._tenant_cleanup_dal = TenantCleanupAuditDAL()
         self._tenant_cleanup_query_worker = TenantCleanupAuditQueryWorker(
@@ -110,13 +103,6 @@ class App:
         )
         self._tenant_cua_sheet_service = TenantCleanupAuditSheetService(cli=self.cli)
 
-        # -----TENANT SELECTION-------
-        self._tenant_selection = TenantSelectionFlow(
-            cli=self.cli,
-            prompts=self.prompts,
-            config_service=self._config_service,
-            tenant_service=self._tenant_service,
-        )
         # -----TENANT IDE-------
         self._tenant_idea_dal = TenantIDEAuditDAL()
         self._tenant_idea_query_worker = TenantIDEAuditQueryWorker(
@@ -135,7 +121,9 @@ class App:
             cli=self.cli, db=self._sql_conn_manager, worker=self._provider_query
         )
         self._provider_resolver = ProviderResolver(
-            cli=self.cli, get_configs=self._config_service.get_state_config
+            cli=self.cli,
+            prompts=self.prompts,
+            get_configs=self._config_service.get_state_config,
         )
         # -----ELK-------
         self._elk_api = ELKAPI(
@@ -151,104 +139,79 @@ class App:
         )
         self._state_mapping_sheet_service = StateMappingSheetService(self.cli)
 
-    @property
-    def user_tenant_selection(self):
-        return self._user_tenant_selection
+        # -----v10 FLOWS-------
+        self._v10_tenant_selection_flow = V10TenantSelectionFlow(
+            cli=self.cli,
+            prompts=self.prompts,
+            config_service=self._config_service,
+            tenant_service=self._tenant_service,
+        )
+        self._tenant_cua_flow = TenantCleanUpAuditFlow(
+            cli=self.cli,
+            tenant_audit_service=self._tenant_cua_service,
+            reports=self._tenant_cua_sheet_service,
+        )
+        self._tenant_idea_flow = TenantIDEAuditFlow(
+            cli=self.cli,
+            tenant_ide_audit_service=self._tenant_idea_service,
+            reports=self._tenant_idea_sheet_service,
+        )
+        self._tenant_state_mapping_flow = TenantACDMappingFlow(
+            cli=self.cli,
+            prompts=self.prompts,
+            provider_service=self._provider_service,
+            elk_service=self._elk_service,
+            provider_resolver=self._provider_resolver,
+            state_mapping_analyzer=self._state_mapping_analyzer,
+            reports=self._state_mapping_sheet_service,
+            get_app_config=self._config_service.get_app_config,
+        )
 
-    @user_tenant_selection.setter
-    def user_tenant_selection(self, tenant_selection: TenantSelection):
-        self._user_tenant_selection = tenant_selection
+        self._tenant_providers_config_flow = TenantProvidersConfig(
+            cli=self.cli,
+            provider_service=self._provider_service,
+            json_service=self._json_file_service,
+        )
 
-    def prompt_user_for_tenant(self):
-        while True:
-            try:
-                self.user_tenant_selection = self._tenant_selection.run()
-                return
-            except TenantSelectionError:
-                self.cli.print_error(
-                    "Please select a tenant before running one of the actions."
-                )
-                self.cli.print_warn("Remember to run the application on the VPN!")
-            except DBConnectionError:
-                self.cli.print_warn("Remember to run the application on the VPN!")
+        # -----v11 FLOWS-------
+        self._v11_tenant_selection_flow = V11TenantSelectionFlow(
+            cli=self.cli,
+            prompts=self.prompts,
+            config_service=self._config_service,
+            tenant_service=self._v11_tenant_service,
+        )
 
     def run(self):
         self.start_up()
         while True:
-            choice = self.prompts.welcome_menu()
-            if choice == RUN_MENU.QUIT:
+            choice = self.prompts.welcome_main_menu()
+            if choice == V10_RUN_MENU.QUIT:
                 sys.exit(0)
-            elif choice == RUN_MENU.CHANGE_TENANT:
-                self.prompt_user_for_tenant()
             else:
                 self.run_choice(choice)
 
-    def run_choice(self, choice: RUN_MENU):
-        workflows: dict[RUN_MENU, Workflow] = {
-            RUN_MENU.CLEANUP_QUERIES: TenantCleanUpAuditFlow(
+    def run_choice(self, choice: MAIN_RUN_MENU):
+        if choice == MAIN_RUN_MENU.BEFORE_MIGRATION:
+
+            V10_Runner(
                 cli=self.cli,
-                tenant_audit_service=self._tenant_cua_service,
-                tenant_selection=self.user_tenant_selection,
-                reports=self._tenant_cua_sheet_service,
-            ),
-            RUN_MENU.TENANT_IDE_VERSIONS: TenantIDEAuditFlow(
+                prompts=self.prompts,
+                config_service=self._config_service,
+                tenant_selection_flow=self._v10_tenant_selection_flow,
+                tenant_cua_flow=self._tenant_cua_flow,
+                tenant_idea_flow=self._tenant_idea_flow,
+                tenant_state_map_flow=self._tenant_state_mapping_flow,
+                tenant_providers_config_flow=self._tenant_providers_config_flow,
+            ).run()
+        elif choice == MAIN_RUN_MENU.AFTER_MIGRATION:
+            V11_Runner(
                 cli=self.cli,
-                tenant_ide_audit_service=self._tenant_idea_service,
-                tenant_selection=self.user_tenant_selection,
-                reports=self._tenant_idea_sheet_service,
-            ),
-            RUN_MENU.STATE_MAPPING: TenantACDMappingFlow(
-                cli=self.cli,
-                provider_service=self._provider_service,
-                tenant_selection=self.user_tenant_selection,
-                elk_service=self._elk_service,
-                provider_resolver=self._provider_resolver,
-                state_mapping_analyzer=self._state_mapping_analyzer,
-                reports=self._state_mapping_sheet_service,
-            ),
-        }
-        try:
-            workflows[choice].run()
-        except RetryableNetworkException as error:
-            self.cli.print_error(
-                "Network is temporarily unavailable or rate limiting requests. "
-                "Wait before trying again."
-            )
-            self.cli.print_error(f"{error}")
-        except NetworkResponseException as error:
-            if error.status == 0:
-                self.cli.print_error("Cannot reach network. Check your connection.")
-                self.cli.print_error(f"{error}")
-                self.cli.print_warn("ELK TASKS MUST BE RAN ON AWS RDP!")
-            elif error.status == 403:
-                self.cli.print_error("Access denied. Check the client's permissions.")
-            else:
-                self.cli.print_error(f"Network request failed: {error}")
-                self.cli.print_warn("ELK TASKS MUST BE RAN ON AWS RDP!")
-        except PermissionError:
-            self.cli.print_error(
-                "Cannot write the report. Close it in Excel "
-                "and check the output folder's permissions."
-            )
-        except OSError as error:
-            self.cli.print_error(f"Cannot save the report: {error}")
-        except TenantSelectionError:
-            self.cli.print_error(
-                "Please select a tenant before running one of the actions."
-            )
-            self.cli.print_warn("Remember to run the application on the VPN!")
-        except DBConnectionError as error:
-            self.cli.print_warn("Remember to run the application on the VPN!")
-            self.cli.print_error(f"{error}")
-        except NotAuthenticatedException as error:
-            self.cli.print_error(
-                "Please check the ELK API key. Make sure to Run from RDP Server and not your local Machine."
-            )
-            self.cli.print_error(f"{error}")
+                prompts=self.prompts,
+                config_service=self._config_service,
+                tenant_selection_flow=self._v11_tenant_selection_flow,
+            ).run()
+        else:
+            return
 
     def start_up(self):
-        self._config_service.load_application_config()
-        self._config_service.load_state_configs()
         self.prompts.welcome_message()
-        self.cli.print_warn("STATE MAPPING MUST BE RAN ON AWS RDP!")
-        self.prompt_user_for_tenant()

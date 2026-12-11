@@ -1,0 +1,104 @@
+[provider]
+name = "avaya"
+aliases = [
+  "id_gias_avaya_acd",
+  "avaya_latest",
+  "id_avaya",
+  "id_avaya_acd",
+  "id_avaya_gias_acd",
+  "id_avaya_papi",
+]
+base_states = [
+  "LoggedIn",
+  "LoggedOut",
+  "AgentReady",
+  "AgentNotReady",
+  "AgentWorkingAfterCall",
+  "Out-AgentWorkingAfterCall",
+  "Unknown",
+  "Other",
+  "AgentBusy",
+  "Out-AgentBusy",
+  "AgentHold",
+  "Out-AgentHold",
+  "Ringing",
+  "Out-Ringing",
+  "AgentConsult",
+  "Out-AgentConsult",
+]
+on_call_states = [
+  "AgentBusy",
+  "Out-AgentBusy",
+  "AgentHold",
+  "Out-AgentHold",
+  "AgentConsult",
+  "Out-AgentConsult",
+]
+
+[states]
+LoggedIn = "Logged In"
+LoggedOut = "Logged Out"
+AgentReady = "Ready"
+AgentNotReady = "Not Ready"
+AgentWorkingAfterCall = "ACW"
+Out-AgentWorkingAfterCall = "ACW"
+Unknown = "Default"
+Other = "Default"
+AgentBusy = "Talk"
+Out-AgentBusy = "Talk"
+AgentHold = "Hold"
+Out-AgentHold = "Hold"
+Ringing = "Default"
+Out-Ringing = "Default"
+AgentConsult = "Consult"
+Out-AgentConsult = "Consult"
+
+[[state_aux_mappings]]
+state = "AgentReady"
+aux = "0"
+target = "Ready"
+
+[[state_aux_mappings]]
+state = "AgentNotReady"
+aux = "0"
+target = "Not Ready"
+
+[[state_aux_mappings]]
+state = "AgentBusy"
+aux = "0"
+target = "Talk"
+
+[[state_aux_mappings]]
+state = "Out-AgentBusy"
+aux = "0"
+target = "Talk"
+
+[[state_aux_mappings]]
+state = "AgentHold"
+aux = "0"
+target = "Hold"
+
+[[state_aux_mappings]]
+state = "Out-AgentHold"
+aux = "0"
+target = "Hold"
+
+[[state_aux_mappings]]
+state = "AgentWorkingAfterCall"
+aux = "0"
+target = "ACW"
+
+[[state_aux_mappings]]
+state = "Out-AgentWorkingAfterCall"
+aux = "0"
+target = "ACW"
+
+[[state_aux_mappings]]
+state = "AgentConsult"
+aux = "0"
+target = "Consult"
+
+[[state_aux_mappings]]
+state = "Out-AgentConsult"
+aux = "0"
+target = "Consult"

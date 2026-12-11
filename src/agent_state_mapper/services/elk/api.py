@@ -9,7 +9,8 @@ if TYPE_CHECKING:
 from ..network.base_api import BaseApi
 from ...enums import HTTPMETHOD
 from ...models.network import NetworkRequest
-from ...models.intra import TenantSelection, Provider, State
+from ...models.intra import TenantSelection, State
+from ...models.provider import Provider
 from datetime import datetime, timedelta, timezone
 from time import monotonic
 from ...models.elk import StatesResult

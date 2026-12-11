@@ -1,0 +1,48 @@
+[provider]
+name = "five9"
+
+aliases = ["id_gias_five9_acd", "id_five9_acd"]
+
+base_states = [
+    "ON_CALL",
+    "HOLD",
+    "CONSULT",
+    "OUTBOUND_ON_CALL",
+    "OUTBOUND_HOLD",
+    "OUTBOUND_CONSULT",
+    "READY",
+    "NOT READY",
+    "LOGGED_OUT",
+    "ACW",
+    "OUTBOUND_ACW",
+    "PARK",
+    "ON_PREVIEW",
+    "OUTBOUND_PREVIEW",
+]
+on_call_states = [
+    "ON_CALL",
+    "PARK",
+    "HOLD",
+    "CONSULT",
+    "OUTBOUND_ON_CALL",
+    "OUTBOUND_HOLD",
+    "OUTBOUND_CONSULT",
+]
+
+[states]
+ON_CALL = "Talk"
+HOLD = "Hold"
+CONSULT = "Consult"
+OUTBOUND_ON_CALL = "Talk"
+OUTBOUND_HOLD = "Hold"
+OUTBOUND_CONSULT = "Consult"
+READY = "Ready"
+"NOT READY" = "Not Ready"
+LOGGED_OUT = "Logged Out"
+ACW = "ACW"
+OUTBOUND_ACW = "ACW"
+PARK = "Hold"
+ON_PREVIEW = "Not Ready"
+OUTBOUND_PREVIEW = "Not Ready"
+
+[[state_aux_mappings]]
