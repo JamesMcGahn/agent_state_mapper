@@ -102,9 +102,9 @@ class Prompts:
             return response
         return 0
 
-    def prompt_user_for_provider_inclusion(self, provider: str) -> bool:
+    def prompt_user_for_yes_no_question(self, message: str) -> bool:
         response = self.cli.select(
-            f"Provider: {provider} does not have any state in ELK. Include it?",
+            message,
             [Choice("Yes", True), Choice("No", False)],
         )
         if response is None:

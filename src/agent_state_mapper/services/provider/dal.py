@@ -205,6 +205,25 @@ class ProviderDAL:
         )
         return [(row[0],) for row in rows]
 
+    def fetch_acd_provider_states(
+        self, db: DBConnect, tenant_id: int, guid: str
+    ) -> list[tuple[str]]:
+        QUERY = """
+        DECLARE @tenant_id INT = ?;
+        SELECT DISTINCT name as state
+        FROM AGENT_STATES WITH (NOLOCK)
+        WHERE provider_instance_guid = ?
+        AND tenant_id = @tenant_id
+        """
+        rows = db.fetch_all(
+            QUERY,
+            (
+                tenant_id,
+                guid,
+            ),
+        )
+        return [(str(row[0]),) for row in rows]
+
     def fetch_state_rule_usage(
         self, db: DBConnect, tenant_id: int, guid: str
     ) -> list[tuple[str, str, str | None, int]]:

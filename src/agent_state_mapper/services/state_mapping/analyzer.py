@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from ...models.config import StateSettings
     from ...models.states import ProviderResolution
 
-from ...enums import V11_STATE, MAPPING_SOURCE
+from ...enums import V11_STATE, MAPPING_SOURCE, STATE_SOURCE
 
 from ...models.mapping import StateMappingResult, ProviderMappingResult
 from ...errors import UnresolvedProviderError
@@ -55,13 +55,17 @@ class StateMappingAnalyzer:
         self._map_observed_states_on_common_aux_keywords(resolution, provider_analysis)
         self._end_status_message("Common Config Aux Keywords")
 
-        self._start_status_message("Provider Config Base States")
-        self._map_provider_config_base_states(resolution)
-        self._end_status_message("Provider Config Base States")
+        self._start_status_message("Provider DB Agent States")
+        self._map_provider_db_agent_states(resolution, provider_analysis)
+        self._end_status_message("Provider DB Agent States")
 
         self._start_status_message("Unmatched Observed States")
         self._map_observed_unmatched_state(resolution, provider_analysis)
         self._end_status_message("Unmatched Observed States")
+
+        self._start_status_message("Provider Rule States")
+        self._map_provider_states_in_rules(resolution, provider_analysis)
+        self._end_status_message("Provider Rule States")
 
         needs_review = [
             state for state in self._states_mapped.values() if state.needs_review
@@ -94,6 +98,9 @@ class StateMappingAnalyzer:
     ):
         provider_config = provider_resolution.config
         for state in provider_analysis.observed_states.states:
+
+            target = provider_config.states.get(state.state)
+            target = self.convert_state_str_to_v11_state(target)
             key = (state.state, state.aux)
 
             if key in self._states_mapped:
@@ -101,17 +108,31 @@ class StateMappingAnalyzer:
             is_on_call = state.state in provider_config.on_call_states
             self._states_mapped[key] = StateMappingResult(
                 state=state,
-                target=V11_STATE.NOT_MAPPED,
-                source=MAPPING_SOURCE.NO_SOURCE,
+                target=target,
+                source=STATE_SOURCE.ELK,
+                mapping_source=(
+                    MAPPING_SOURCE.NO_SOURCE
+                    if target == V11_STATE.NOT_MAPPED
+                    else MAPPING_SOURCE.PROVIDER_STATE_MAPPING
+                ),
                 is_on_call=is_on_call,
                 needs_review=True,
-                reason="No mapping rule matched this state/AUX pair.",
+                reason=(
+                    "No state/AUX or default state mapping found."
+                    if target == V11_STATE.NOT_MAPPED
+                    else "No state/AUX mapping found. Defaulted to the configured state mapping."
+                ),
             )
 
-    def _map_provider_config_base_states(self, provider_resolution: ProviderResolution):
+    def _map_provider_db_agent_states(
+        self,
+        provider_resolution: ProviderResolution,
+        provider_analysis: ProviderAnalysis,
+    ):
         provider_config = provider_resolution.config
+        provider_db_states = provider_analysis.db_states
 
-        for state_name in provider_config.base_states:
+        for state_name in provider_db_states:
             state_aux_pair = (state_name, "")
             if state_aux_pair in self._states_mapped:
                 continue
@@ -124,7 +145,12 @@ class StateMappingAnalyzer:
             self._states_mapped[state_aux_pair] = StateMappingResult(
                 state=state,
                 target=target,
-                source=MAPPING_SOURCE.PROVIDER_BASE_STATE,
+                source=STATE_SOURCE.DB_AGENT_STATES,
+                mapping_source=(
+                    MAPPING_SOURCE.NO_SOURCE
+                    if target == V11_STATE.NOT_MAPPED
+                    else MAPPING_SOURCE.PROVIDER_BASE_STATE
+                ),
                 is_on_call=is_on_call,
                 needs_review=target == V11_STATE.NOT_MAPPED,
                 reason=(
@@ -134,6 +160,40 @@ class StateMappingAnalyzer:
                 ),
             )
 
+    def _map_provider_states_in_rules(
+        self,
+        provider_resolution: ProviderResolution,
+        provider_analysis: ProviderAnalysis,
+    ):
+        provider_config = provider_resolution.config
+        rule = provider_analysis.rule_states
+
+        for state in rule.states:
+
+            target = provider_config.states.get(state.state)
+            target = self.convert_state_str_to_v11_state(target)
+            state_aux_pair = (state.state, state.aux)
+
+            if state_aux_pair not in self._states_mapped:
+                is_on_call = state.state in provider_config.on_call_states
+                self._states_mapped[state_aux_pair] = StateMappingResult(
+                    state=state,
+                    target=target,
+                    mapping_source=(
+                        MAPPING_SOURCE.NO_SOURCE
+                        if target == V11_STATE.NOT_MAPPED
+                        else MAPPING_SOURCE.PROVIDER_STATE_MAPPING
+                    ),
+                    source=STATE_SOURCE.RULES,
+                    is_on_call=is_on_call,
+                    needs_review=True,
+                    reason=(
+                        "Referenced by a rule. No state/AUX or default state mapping found."
+                        if target == V11_STATE.NOT_MAPPED
+                        else "Referenced by a rule. No state/AUX mapping found. Defaulted to the configured state mapping."
+                    ),
+                )
+
     def _map_provider_config_state_aux_mappings(
         self,
         provider_resolution: ProviderResolution,
@@ -141,10 +201,17 @@ class StateMappingAnalyzer:
     ):
         provider_config = provider_resolution.config
 
-        observed_pairs = {
-            (state.state, state.aux)
-            for state in provider_analysis.observed_states.states
+        state_sources = {
+            (state.state, state.aux): STATE_SOURCE.RULES
+            for state in provider_analysis.rule_states.states
         }
+
+        state_sources.update(
+            {
+                (state.state, state.aux): STATE_SOURCE.ELK
+                for state in provider_analysis.observed_states.states
+            }
+        )
 
         for (state_name, aux), target in provider_config.state_aux_mappings.items():
             target = self.convert_state_str_to_v11_state(target)
@@ -154,13 +221,15 @@ class StateMappingAnalyzer:
 
             state = State(state=state_name, aux=aux)
             is_on_call = state_name in provider_config.on_call_states
+            source = state_sources.get(state_aux_pair, STATE_SOURCE.CONFIG_FILE)
             self._states_mapped[state_aux_pair] = StateMappingResult(
                 state=state,
                 target=target,
-                source=(
-                    MAPPING_SOURCE.PROVIDER_STATE_AUX_MATCH
-                    if state_aux_pair in observed_pairs
-                    else MAPPING_SOURCE.PROVIDER_STATE_AUX_DEFAULT
+                source=source,
+                mapping_source=(
+                    MAPPING_SOURCE.PROVIDER_STATE_AUX_DEFAULT
+                    if source == STATE_SOURCE.CONFIG_FILE
+                    else MAPPING_SOURCE.PROVIDER_STATE_AUX_MATCH
                 ),
                 is_on_call=is_on_call,
                 needs_review=target == V11_STATE.NOT_MAPPED,
@@ -181,30 +250,37 @@ class StateMappingAnalyzer:
         provider_config = provider_resolution.config
 
         exact_aux = state_settings.common.exact_aux_matches
-        observed_states = provider_analysis.observed_states
 
-        for state in observed_states.states:
+        state_inputs = (
+            (provider_analysis.observed_states.states, STATE_SOURCE.ELK),
+            (provider_analysis.rule_states.states, STATE_SOURCE.RULES),
+        )
 
-            if state.aux not in exact_aux:
-                continue
+        for states, source in state_inputs:
+            for state in states:
+                if state.aux not in exact_aux:
+                    continue
 
-            state_aux_pair = (state.state, state.aux)
+                state_aux_pair = (state.state, state.aux)
 
-            if state_aux_pair in self._states_mapped:
-                continue
-            is_on_call = state.state in provider_config.on_call_states
-            target = self.convert_state_str_to_v11_state(exact_aux[state.aux])
+                if state_aux_pair in self._states_mapped:
+                    continue
+                is_on_call = state.state in provider_config.on_call_states
+                target = self.convert_state_str_to_v11_state(exact_aux[state.aux])
 
-            self._states_mapped[state_aux_pair] = StateMappingResult(
-                state=state,
-                target=target,
-                source=MAPPING_SOURCE.COMMON_AUX_MATCH,
-                is_on_call=is_on_call,
-                needs_review=target == V11_STATE.NOT_MAPPED,
-                reason=(
-                    "Cannot find V11 State" if target == V11_STATE.NOT_MAPPED else None
-                ),
-            )
+                self._states_mapped[state_aux_pair] = StateMappingResult(
+                    state=state,
+                    target=target,
+                    source=source,
+                    mapping_source=MAPPING_SOURCE.COMMON_AUX_MATCH,
+                    is_on_call=is_on_call,
+                    needs_review=target == V11_STATE.NOT_MAPPED,
+                    reason=(
+                        "Cannot find V11 State"
+                        if target == V11_STATE.NOT_MAPPED
+                        else None
+                    ),
+                )
 
     def _map_observed_states_on_common_aux_keywords(
         self,
@@ -217,53 +293,52 @@ class StateMappingAnalyzer:
 
         provider_config = provider_resolution.config
         keywords_aux = state_settings.common.aux_keywords
-        observed_states = provider_analysis.observed_states
-        for state in observed_states.states:
-            state_aux_pair = (state.state, state.aux)
-            if state_aux_pair in self._states_mapped:
-                continue
+        state_inputs = (
+            (provider_analysis.observed_states.states, STATE_SOURCE.ELK),
+            (provider_analysis.rule_states.states, STATE_SOURCE.RULES),
+        )
 
-            is_on_call = state.state in provider_config.on_call_states
-            matches = []
-            for keyword, target in keywords_aux.items():
-                keyword = keyword.strip()
-                if not keyword:
+        for states, source in state_inputs:
+            for state in states:
+                state_aux_pair = (state.state, state.aux)
+                if state_aux_pair in self._states_mapped:
                     continue
 
-                pattern = rf"(?<!\w){re.escape(keyword)}(?!\w)"
-                if re.search(pattern, state.aux, flags=re.IGNORECASE):
-                    matches.append((keyword, target))
+                is_on_call = state.state in provider_config.on_call_states
+                matches = []
+                for keyword, target in keywords_aux.items():
+                    keyword = keyword.strip()
+                    if not keyword:
+                        continue
 
-            targets = {target for _, target in matches}
+                    pattern = rf"(?<!\w){re.escape(keyword)}(?!\w)"
+                    if re.search(pattern, state.aux, flags=re.IGNORECASE):
+                        matches.append((keyword, target))
 
-            if not targets:
-                continue
+                targets = {target for _, target in matches}
 
-            if len(targets) == 1:
-                target = next(iter(targets))
-                target = self.convert_state_str_to_v11_state(target)
+                if not targets:
+                    continue
 
-                self._states_mapped[state_aux_pair] = StateMappingResult(
-                    state=state,
-                    target=target,
-                    source=MAPPING_SOURCE.COMMON_KEYWORD_MATCH,
-                    is_on_call=is_on_call,
-                    needs_review=target == V11_STATE.NOT_MAPPED,
-                    reason=(
-                        "Cannot find V11 State"
-                        if target == V11_STATE.NOT_MAPPED
-                        else None
-                    ),
-                )
-            else:
-                self._states_mapped[state_aux_pair] = StateMappingResult(
-                    state=state,
-                    target=V11_STATE.NOT_MAPPED,
-                    source=MAPPING_SOURCE.COMMON_KEYWORD_MATCH,
-                    is_on_call=is_on_call,
-                    needs_review=True,
-                    reason=f"Multiple keyword matches were matched: {", ".join(targets)}",
-                )
+                if len(targets) == 1:
+                    target = next(iter(targets))
+                    target = self.convert_state_str_to_v11_state(target)
+                    if target == V11_STATE.NOT_MAPPED:
+                        continue
+
+                    self._states_mapped[state_aux_pair] = StateMappingResult(
+                        state=state,
+                        target=target,
+                        source=source,
+                        mapping_source=MAPPING_SOURCE.COMMON_KEYWORD_MATCH,
+                        is_on_call=is_on_call,
+                        needs_review=target == V11_STATE.NOT_MAPPED,
+                        reason=(
+                            "Cannot find V11 State"
+                            if target == V11_STATE.NOT_MAPPED
+                            else None
+                        ),
+                    )
 
     def _map_call_analysis_provider(
         self,
@@ -272,6 +347,7 @@ class StateMappingAnalyzer:
     ):
         call_analysis_mapping = provider_analysis.intra_call_provider
         provider_config = provider_resolution.config
+        provider_db_states = provider_analysis.db_states
 
         if call_analysis_mapping is None:
             self._cli.print_info(
@@ -280,7 +356,7 @@ class StateMappingAnalyzer:
             return
 
         for state in call_analysis_mapping.states:
-            if state.state not in provider_config.base_states:
+            if state.state not in provider_db_states:
                 continue
 
             target = self.convert_legacy_to_v11_state(state.original_mapping)
@@ -291,7 +367,8 @@ class StateMappingAnalyzer:
                 self._states_mapped[state_aux_pair] = StateMappingResult(
                     state=state,
                     target=target,
-                    source=MAPPING_SOURCE.CALL_ANALYSIS,
+                    mapping_source=MAPPING_SOURCE.CALL_ANALYSIS,
+                    source=STATE_SOURCE.INTRA_CALL,
                     is_on_call=is_on_call,
                     needs_review=target == V11_STATE.NOT_MAPPED,
                     reason=(

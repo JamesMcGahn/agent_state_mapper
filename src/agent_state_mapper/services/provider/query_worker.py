@@ -171,6 +171,17 @@ class ProviderQueryWorker:
             if record
         ]
 
+    def fetch_acd_provider_states(
+        self, db: DBConnect, tenant_selection: TenantSelection, provider_guid: str
+    ) -> list[State]:
+        tenant = tenant_selection.tenant
+        return [
+            State(state=record, aux="")
+            for (record,) in self.dal.fetch_acd_provider_states(
+                db, tenant.tenant_id, provider_guid
+            )
+        ]
+
     def fetch_state_rule_usage(
         self, db: DBConnect, tenant_selection: TenantSelection, provider_guid: str
     ) -> list[State]:

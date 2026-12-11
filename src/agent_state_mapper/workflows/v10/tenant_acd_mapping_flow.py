@@ -98,6 +98,14 @@ class TenantACDMappingFlow:
                 f"Provider {index}/{len(call_providers)}: {provider.name}"
             )
 
+            provider_db_states = self._provider_service.fetch_acd_provider_states(
+                tenant_selection, provider
+            )
+            provider_db_states = [state.state for state in provider_db_states.states]
+            rule_states = self._provider_service.fetch_state_rule_usage(
+                tenant_selection, provider
+            )
+
             observed_states = self._get_distinct_states_elk(
                 tenant_selection, provider, day_range
             )
@@ -114,9 +122,11 @@ class TenantACDMappingFlow:
             providers_result.append(
                 ProviderAnalysis(
                     provider=provider,
+                    db_states=provider_db_states,
                     intra_call_provider=intra_call_mappings,
                     observed_states=observed_states,
                     resolution=provider_resolution,
+                    rule_states=rule_states,
                 )
             )
         return providers_result
@@ -150,13 +160,21 @@ class TenantACDMappingFlow:
         pruned_provider_list = []
         for provider in providers_results:
             if not len(provider.observed_states.states):
+                rule_count = len(provider.rule_states.states)
                 provider_name_guid = f"{provider.provider.name} - {provider.provider.provider_type} - {provider.provider.guid}"
-                user_response = self._prompts.prompt_user_for_provider_inclusion(
-                    provider_name_guid
-                )
+                question = f"No states were observed in ELK for this provider {provider_name_guid}\n"
+                if rule_count:
+                    question += (
+                        f"{rule_count} state/AUX pair(s) are referenced by rules.\n"
+                        "Excluding this provider may cause migration failure.\n"
+                    )
+                question += "Include this provider?"
+                user_response = self._prompts.prompt_user_for_yes_no_question(question)
                 if user_response:
                     self._cli.print_info(
-                        f"Including {provider_name_guid} in mapping. Provider Intracall States, Base States and State/Aux pairs (from config file) will be mapped."
+                        f"Including {provider_name_guid} in mapping. "
+                        "With no ELK observations, mapping will use any available database-defined states, "
+                        "rule-referenced states, IntraCall mappings, and configured state/AUX pairs."
                     )
                     pruned_provider_list.append(provider)
                 else:

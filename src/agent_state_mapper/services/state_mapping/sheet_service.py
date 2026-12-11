@@ -35,8 +35,10 @@ class StateMappingSheetService(SheetService):
                     "ProviderState",
                     "AuxCode",
                     "IsOnCallState (TRUE/FALSE)",
-                    "Source",
+                    "State Source",
+                    "Mapping Source",
                     "Needs Review",
+                    "Reason",
                 ],
                 providers_mappings,
             ),
@@ -78,7 +80,9 @@ class StateMappingSheetService(SheetService):
                 record.state.aux,
                 record.is_on_call,
                 record.source,
+                record.mapping_source,
                 record.needs_review,
+                record.reason if record.reason is not None else "",
             ]
             for record in sorted(
                 records,
