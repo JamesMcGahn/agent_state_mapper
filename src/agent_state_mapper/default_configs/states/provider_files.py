@@ -10,4 +10,6 @@ PROVIDER_FILES = (
     "genesys_psdk.toml",
     "genesys_sip.toml",
     "incontact.toml",
+    "asapp.toml",
+    "live_person.toml",
 )

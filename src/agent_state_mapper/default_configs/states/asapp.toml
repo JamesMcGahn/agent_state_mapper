@@ -1,0 +1,15 @@
+[provider]
+name = "asapp"
+
+aliases = ["id_gias_asapp_acd", "id_gias_asapp_acd_instance"]
+
+base_states = ["Offline", "Active", "On Chat"]
+on_call_states = ["On Chat"]
+
+[states]
+"On Chat" = "Talk"
+"Offline" = "Logged Out"
+"Active" = "Ready"
+
+
+[[state_aux_mappings]]

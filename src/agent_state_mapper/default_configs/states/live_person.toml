@@ -1,0 +1,15 @@
+[provider]
+name = "live_person"
+
+aliases = ["id_liveperson_gias", "id_gias_live_person_chat"]
+
+base_states = ["ONLINE", "OFFLINE", "BACK SOON", "AWAY"]
+on_call_states = ["ONLINE"]
+
+[states]
+"ONLINE" = "Talk"
+"OFFLINE" = "Logged Out"
+"BACK SOON" = "Not Ready"
+"AWAY" = "Not Ready"
+
+[[state_aux_mappings]]

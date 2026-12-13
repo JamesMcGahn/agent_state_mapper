@@ -22,7 +22,9 @@ class ProviderService:
         self.db = db
         self.worker = worker
 
-    def fetch_call_providers(self, tenant_selection: TenantSelection) -> ProviderResult:
+    def fetch_state_providers(
+        self, tenant_selection: TenantSelection
+    ) -> ProviderResult:
         tenant = tenant_selection.tenant
         node = tenant_selection.node
         db_settings = DBSettings(
@@ -41,13 +43,18 @@ class ProviderService:
             intra_call_provider = self.worker.intra_call_provider(
                 self.db, tenant_selection
             )
+            self.cli.print_status(f"Querying {tenant.name} for Chats Providers.")
+            chat_providers = self.worker.chat_providers(self.db, tenant_selection)
+            self.cli.print_status(f"Receieved {len(chat_providers)} Chat Providers.")
 
             self.cli.print_status(
                 f"Receieved {"1" if intra_call_provider is not None else "0"} IntraCall Provider."
             )
 
             return ProviderResult(
-                acd_providers=acd_providers, intra_call_provider=intra_call_provider
+                acd_providers=acd_providers,
+                chat_providers=chat_providers,
+                intra_call_provider=intra_call_provider,
             )
         finally:
             self.db.disconnect()

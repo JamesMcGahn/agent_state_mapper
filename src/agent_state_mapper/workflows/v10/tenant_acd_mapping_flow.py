@@ -44,7 +44,7 @@ class TenantACDMappingFlow:
         self._get_app_config = get_app_config
 
     def run(self, tenant_selection: TenantSelection) -> None:
-        call_providers = self._provider_service.fetch_call_providers(
+        call_providers = self._provider_service.fetch_state_providers(
             tenant_selection=tenant_selection
         )
 
@@ -59,9 +59,10 @@ class TenantACDMappingFlow:
                 "Skipping IntraCall Mappings as could not find IntraCall Provider."
             )
 
+        state_providers = call_providers.acd_providers + call_providers.chat_providers
         providers_analysis = self._build_provider_analyses(
             tenant_selection,
-            call_providers.acd_providers,
+            state_providers,
             intra_call_mappings,
         )
 

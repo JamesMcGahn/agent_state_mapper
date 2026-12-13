@@ -42,6 +42,30 @@ class ProviderQueryWorker:
             )
         return acd_providers
 
+    def chat_providers(
+        self, db: DBConnect, tenant_selection: TenantSelection
+    ) -> list[Provider]:
+        acd_providers = []
+        tenant = tenant_selection.tenant
+
+        for (
+            guid,
+            name,
+            underscored_guid,
+            provider_type,
+        ) in self.dal.fetch_chat_providers(db, tenant.tenant_id):
+
+            acd_providers.append(
+                Provider(
+                    name=name,
+                    guid=guid,
+                    guid_underscored=underscored_guid,
+                    provider_category=PROVIDER_CATEGORY.CHAT,
+                    provider_type=provider_type,
+                )
+            )
+        return acd_providers
+
     def wfm_providers(
         self, db: DBConnect, tenant_selection: TenantSelection
     ) -> list[Provider]:
