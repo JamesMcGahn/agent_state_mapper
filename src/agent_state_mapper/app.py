@@ -33,7 +33,7 @@ from .services.provider import (
 
 from .services.state_mapping import StateMappingAnalyzer, StateMappingSheetService
 from .db import SQLConnectionManager, MariaDBConnectionManager
-from .services.file import TomlFileService
+from .services.file import TomlFileService, CSVFileService
 from .workflows import ValidateStateMappingFlow
 from .workflows.v10 import (
     V10_Runner,
@@ -69,6 +69,7 @@ class App:
         self._network_client = NetworkClient(self._http_session)
         self.prompts = Prompts(self.cli)
         self._json_file_service = JSONFileService(self.cli)
+        self._csv_file_service = CSVFileService(self.cli)
         self._sql_conn_manager = SQLConnectionManager(self.cli)
         self._mariadb_conn_manager = MariaDBConnectionManager(self.cli)
         # -----SERVICES-----
