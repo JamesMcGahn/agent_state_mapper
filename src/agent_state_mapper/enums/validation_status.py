@@ -1,0 +1,7 @@
+from enum import StrEnum
+
+
+class VALIDATION_STATUS(StrEnum):
+    PASSED = "PASSED"
+    PASSED_WITH_WARNINGS = "PASSED WITH WARNINGS"
+    FAILED = "FAILED"
