@@ -12,6 +12,7 @@ from ..file.sheet_service import SheetService
 from ...models.file import SheetData
 from ...models.file.sheet_data import CellValue
 from pathlib import Path
+from ...enums import STATE_MAPPING_COLUMN
 
 
 class StateMappingSheetService(SheetService):
@@ -30,11 +31,7 @@ class StateMappingSheetService(SheetService):
             self._build_tenant_mapping_sheet(
                 f"{tenant_selection.tenant.name} state mapping v11",
                 [
-                    "ProviderInstanceName",
-                    "IntradiemState",
-                    "ProviderState",
-                    "AuxCode",
-                    "IsOnCallState",
+                    *[column.value for column in STATE_MAPPING_COLUMN],
                     "State Source",
                     "Mapping Source",
                     "Needs Review",
@@ -52,8 +49,6 @@ class StateMappingSheetService(SheetService):
         headers: list[str],
         records: list[ProviderMappingResult],
     ):
-        headers = headers
-
         row_data = []
 
         for provider in records:
