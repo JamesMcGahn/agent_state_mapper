@@ -8,7 +8,6 @@ from requests import Session
 from .services.network import NetworkClient, NetworkThrottle
 from .enums.menus import V10_RUN_MENU, MAIN_RUN_MENU
 import sys
-from .workflows.v10 import V10_Runner
 from .prompts import Prompts
 from .services.tenant import TenantService, TenantQueryWorker, TenantDAL
 from .services.tenant.v11 import V11TenantQueryWorker, V11TenantService, V11TenantDAL
@@ -35,8 +34,9 @@ from .services.provider import (
 from .services.state_mapping import StateMappingAnalyzer, StateMappingSheetService
 from .db import SQLConnectionManager, MariaDBConnectionManager
 from .services.file import TomlFileService
-
+from .workflows import ValidateStateMappingFlow
 from .workflows.v10 import (
+    V10_Runner,
     V10TenantSelectionFlow,
     TenantACDMappingFlow,
     TenantIDEAuditFlow,
@@ -209,6 +209,11 @@ class App:
                 prompts=self.prompts,
                 config_service=self._config_service,
                 tenant_selection_flow=self._v11_tenant_selection_flow,
+            ).run()
+        elif choice == MAIN_RUN_MENU.VALIDATE_STATE_MAPPING_CSV:
+            ValidateStateMappingFlow(
+                cli=self.cli,
+                prompts=self.prompts,
             ).run()
         else:
             return
