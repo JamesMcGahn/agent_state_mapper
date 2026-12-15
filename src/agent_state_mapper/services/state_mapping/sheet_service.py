@@ -30,11 +30,11 @@ class StateMappingSheetService(SheetService):
             self._build_tenant_mapping_sheet(
                 f"{tenant_selection.tenant.name} state mapping v11",
                 [
-                    "provider_instance",
+                    "ProviderInstanceName",
                     "IntradiemState",
                     "ProviderState",
                     "AuxCode",
-                    "IsOnCallState (TRUE/FALSE)",
+                    "IsOnCallState",
                     "State Source",
                     "Mapping Source",
                     "Needs Review",
