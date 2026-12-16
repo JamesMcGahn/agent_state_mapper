@@ -6,7 +6,7 @@ if TYPE_CHECKING:
 
     from .csv_validation_issue import CSVValidationIssue
 from dataclasses import dataclass, field
-from ...enums import VALIDATION_STATUS, VALIDATION_SEVERITY
+from ...enums import VALIDATION_STATUS, VALIDATION_SEVERITY, VALIDATION_CHECK
 
 
 @dataclass
@@ -14,6 +14,7 @@ class CSVValidationResult:
     issues: list[CSVValidationIssue] = field(default_factory=list)
     instance_counts: dict[str, int] = field(default_factory=dict)
     total_rows: int = 0
+    checks_run: set[VALIDATION_CHECK] = field(default_factory=set)
 
     @property
     def errors(self) -> list[CSVValidationIssue]:
@@ -49,6 +50,29 @@ class CSVValidationResult:
             return VALIDATION_STATUS.FAILED
 
         if self.has_warnings:
+            return VALIDATION_STATUS.PASSED_WITH_WARNINGS
+
+        return VALIDATION_STATUS.PASSED
+
+    def get_check_issues(
+        self,
+        check: VALIDATION_CHECK,
+    ) -> list[CSVValidationIssue]:
+        return [issue for issue in self.issues if issue.check == check]
+
+    def get_check_status(
+        self,
+        check: VALIDATION_CHECK,
+    ) -> VALIDATION_STATUS:
+        if check not in self.checks_run:
+            return VALIDATION_STATUS.SKIPPED
+
+        check_issues = self.get_check_issues(check)
+
+        if any(issue.severity == VALIDATION_SEVERITY.ERROR for issue in check_issues):
+            return VALIDATION_STATUS.FAILED
+
+        if any(issue.severity == VALIDATION_SEVERITY.WARNING for issue in check_issues):
             return VALIDATION_STATUS.PASSED_WITH_WARNINGS
 
         return VALIDATION_STATUS.PASSED
