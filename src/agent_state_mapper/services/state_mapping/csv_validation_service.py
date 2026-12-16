@@ -29,6 +29,7 @@ class CSVValidationService:
         self._validate_header(csv_file, validation_result)
         mapping_lookup = self._validate_rows(csv_file, validation_result)
         self._validate_mapping_integrity(mapping_lookup, validation_result)
+        self._validate_mapping_differences(mapping_lookup, validation_result)
 
         return validation_result
 
@@ -144,10 +145,81 @@ class CSVValidationService:
         mapping_lookup: MappingLookup,
         result: CSVValidationResult,
     ) -> None:
-        pass
-        # if not mapping_lookup:
-        #     return
-        # result.checks_run.add(VALIDATION_CHECK.CASE_DIFFERENCE)
+        if not mapping_lookup:
+            return
+        result.checks_run.add(VALIDATION_CHECK.CASE_DIFFERENCE)
+        source_mappings: dict[tuple[str, str, str], CSVMappingRow] = {}
+        target_mappings: dict[tuple[str, str, str, str], CSVMappingRow] = {}
+        rows = sorted(
+            (
+                row
+                for provider_mappings in mapping_lookup.values()
+                for row_mappings in provider_mappings.values()
+                for row in row_mappings
+            ),
+            key=lambda row: row.line_num,
+        )
+
+        for row in rows:
+
+            state = row.provider_state.state
+            aux = row.provider_state.aux
+            source_key = (
+                row.provider_instance_name.casefold(),
+                state.casefold(),
+                aux.casefold(),
+            )
+
+            target_key = (
+                *source_key,
+                row.intradiem_state.casefold(),
+            )
+
+            original_source = source_mappings.setdefault(source_key, row)
+            original_target = target_mappings.setdefault(target_key, row)
+
+            comparisons = (
+                (
+                    STATE_MAPPING_COLUMN.PROVIDER_INSTANCE_NAME,
+                    original_source.provider_instance_name,
+                    row.provider_instance_name,
+                    original_source.line_num,
+                ),
+                (
+                    STATE_MAPPING_COLUMN.PROVIDER_STATE,
+                    original_source.provider_state.state,
+                    state,
+                    original_source.line_num,
+                ),
+                (
+                    STATE_MAPPING_COLUMN.AUX_CODE,
+                    original_source.provider_state.aux,
+                    aux,
+                    original_source.line_num,
+                ),
+                (
+                    STATE_MAPPING_COLUMN.INTRADIEM_STATE,
+                    original_target.intradiem_state,
+                    row.intradiem_state,
+                    original_target.line_num,
+                ),
+            )
+
+            for column, original_value, current_value, original_line in comparisons:
+                if self._is_case_difference(original_value, current_value):
+                    result.issues.append(
+                        CSVValidationIssue(
+                            check=VALIDATION_CHECK.CASE_DIFFERENCE,
+                            severity=VALIDATION_SEVERITY.WARNING,
+                            message=(
+                                f"{current_value!r} differs only in "
+                                f"capitalization from {original_value!r}."
+                            ),
+                            line_num=row.line_num,
+                            field_name=column.value,
+                            related_line_num=original_line,
+                        )
+                    )
 
     def _validate_mapping_integrity(
         self,
@@ -423,3 +495,6 @@ class CSVValidationService:
 
     def _field_check_blank_field(self, value: str) -> bool:
         return not value.strip()
+
+    def _is_case_difference(self, original: str, current: str) -> bool:
+        return original != current and original.casefold() == current.casefold()
