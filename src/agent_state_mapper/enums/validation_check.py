@@ -12,3 +12,4 @@ class VALIDATION_CHECK(StrEnum):
     DUPLICATE_MAPPING = "Duplicate Mappings"
     CONFLICTING_MAPPING = "Conflicting Mappings"
     RULE_STATE_COVERAGE = "Rule State Coverage"
+    CASE_DIFFERENCE = "Case Differences"

@@ -5,13 +5,16 @@ if TYPE_CHECKING:
     from ...cli import CLI
     from ...models.file import CSVFile, CSVRow
 
-from ...models.mapping import CSVValidationResult, CSVValidationIssue
+from ...models.mapping import CSVValidationResult, CSVValidationIssue, CSVMappingRow
+from ...models.intra import State
 from ...enums import (
     STATE_MAPPING_COLUMN,
     VALIDATION_SEVERITY,
     CSV_QUOTE_STATE,
     VALIDATION_CHECK,
 )
+
+type MappingLookup = dict[str, dict[State, list[CSVMappingRow]]]
 
 
 class CSVValidationService:
@@ -24,7 +27,8 @@ class CSVValidationService:
         validation_result = CSVValidationResult(total_rows=len(csv_file.rows))
         self._validate_file_format(csv_file, validation_result)
         self._validate_header(csv_file, validation_result)
-        self._validate_rows(csv_file, validation_result)
+        mapping_lookup = self._validate_rows(csv_file, validation_result)
+        self._validate_mapping_integrity(mapping_lookup, validation_result)
 
         return validation_result
 
@@ -85,12 +89,113 @@ class CSVValidationService:
         self,
         csv_file: CSVFile,
         result: CSVValidationResult,
-    ) -> None:
-
+    ) -> MappingLookup:
+        mapping_lookup: MappingLookup = {}
         for row in csv_file.rows:
             if not self._validate_row_structure(row, result):
                 continue
             self._validate_fields(row, result)
+            mapping_row = self._build_mapping_row(row)
+
+            if mapping_row is None:
+                continue
+
+            provider_mappings = mapping_lookup.setdefault(
+                mapping_row.provider_instance_name, {}
+            )
+            state_mappings = provider_mappings.setdefault(
+                mapping_row.provider_state, []
+            )
+
+            state_mappings.append(mapping_row)
+        return mapping_lookup
+
+    def _build_mapping_row(
+        self,
+        csv_row: CSVRow,
+    ) -> CSVMappingRow | None:
+        if csv_row.row is None:
+            return None
+        provider_name, intradiem_state, provider_state, aux_code, is_on_call = (
+            csv_row.row
+        )
+        if any(
+            self._field_check_blank_field(value)
+            for value in (provider_name, intradiem_state, provider_state)
+        ):
+            return None
+
+        if self._field_check_only_white_space(aux_code):
+            return None
+
+        return CSVMappingRow(
+            line_num=csv_row.line_num,
+            provider_instance_name=provider_name,
+            intradiem_state=intradiem_state,
+            provider_state=State(
+                state=provider_state,
+                aux=aux_code,
+            ),
+            is_on_call_state=is_on_call,
+        )
+
+    def _validate_mapping_differences(
+        self,
+        mapping_lookup: MappingLookup,
+        result: CSVValidationResult,
+    ) -> None:
+        pass
+        # if not mapping_lookup:
+        #     return
+        # result.checks_run.add(VALIDATION_CHECK.CASE_DIFFERENCE)
+
+    def _validate_mapping_integrity(
+        self,
+        mapping_lookup: MappingLookup,
+        result: CSVValidationResult,
+    ) -> None:
+        if not mapping_lookup:
+            return
+        result.checks_run.update(
+            {
+                VALIDATION_CHECK.DUPLICATE_MAPPING,
+                VALIDATION_CHECK.CONFLICTING_MAPPING,
+            }
+        )
+
+        for provider_name, provider_mappings in mapping_lookup.items():
+            for state, row_mappings in provider_mappings.items():
+                if len(row_mappings) < 2:
+                    continue
+                seen_states: dict[str, CSVMappingRow] = {}
+
+                for row in row_mappings:
+                    if row.intradiem_state in seen_states:
+                        original = seen_states[row.intradiem_state]
+                        result.issues.append(
+                            CSVValidationIssue(
+                                check=VALIDATION_CHECK.DUPLICATE_MAPPING,
+                                severity=VALIDATION_SEVERITY.ERROR,
+                                message=f"{provider_name} Duplicate mapping of {state.state} {state.aux} ",
+                                line_num=row.line_num,
+                                related_line_num=original.line_num,
+                            )
+                        )
+
+                    for previous_state, original in seen_states.items():
+                        if previous_state.casefold() != row.intradiem_state.casefold():
+                            result.issues.append(
+                                CSVValidationIssue(
+                                    check=VALIDATION_CHECK.CONFLICTING_MAPPING,
+                                    severity=VALIDATION_SEVERITY.ERROR,
+                                    message=f"{provider_name} Two different mappings for {state.state} {state.aux} ",
+                                    line_num=row.line_num,
+                                    related_line_num=original.line_num,
+                                )
+                            )
+                            break
+
+                    seen_states.setdefault(row.intradiem_state, row)
 
     def _validate_row_structure(
         self, csv_row: CSVRow, result: CSVValidationResult
