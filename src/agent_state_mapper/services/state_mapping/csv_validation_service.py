@@ -86,6 +86,13 @@ class CSVValidationService:
                 )
             )
 
+    def _count_instance(self, result: CSVValidationResult, provider_name: str) -> None:
+        if self._field_check_blank_field(provider_name):
+            return
+        result.instance_counts[provider_name] = (
+            result.instance_counts.get(provider_name, 0) + 1
+        )
+
     def _validate_rows(
         self,
         csv_file: CSVFile,
@@ -95,7 +102,9 @@ class CSVValidationService:
         for row in csv_file.rows:
             if not self._validate_row_structure(row, result):
                 continue
+            self._count_instance(result, row.row[0])
             self._validate_fields(row, result)
+
             mapping_row = self._build_mapping_row(row)
 
             if mapping_row is None:

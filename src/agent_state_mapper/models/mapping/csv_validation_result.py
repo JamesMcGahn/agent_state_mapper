@@ -76,3 +76,15 @@ class CSVValidationResult:
             return VALIDATION_STATUS.PASSED_WITH_WARNINGS
 
         return VALIDATION_STATUS.PASSED
+
+    @property
+    def total_instances(self) -> int:
+        return len(self.instance_counts)
+
+    @property
+    def total_instance_rows(self) -> int:
+        return sum(self.instance_counts.values())
+
+    @property
+    def unattributed_rows(self) -> int:
+        return self.total_rows - self.total_instance_rows
