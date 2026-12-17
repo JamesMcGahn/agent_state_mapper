@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-
+    from .mapping_lookup import MappingLookup
     from .csv_validation_issue import CSVValidationIssue
 from dataclasses import dataclass, field
 from ...enums import VALIDATION_STATUS, VALIDATION_SEVERITY, VALIDATION_CHECK
@@ -15,6 +15,7 @@ class CSVValidationResult:
     instance_counts: dict[str, int] = field(default_factory=dict)
     total_rows: int = 0
     checks_run: set[VALIDATION_CHECK] = field(default_factory=set)
+    mapping_lookup: MappingLookup = field(default_factory=dict)
 
     @property
     def errors(self) -> list[CSVValidationIssue]:

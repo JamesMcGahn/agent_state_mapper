@@ -14,8 +14,6 @@ from ...enums import (
     VALIDATION_CHECK,
 )
 
-type MappingLookup = dict[str, dict[State, list[CSVMappingRow]]]
-
 
 class CSVValidationService:
 
@@ -27,9 +25,9 @@ class CSVValidationService:
         validation_result = CSVValidationResult(total_rows=len(csv_file.rows))
         self._validate_file_format(csv_file, validation_result)
         self._validate_header(csv_file, validation_result)
-        mapping_lookup = self._validate_rows(csv_file, validation_result)
-        self._validate_mapping_integrity(mapping_lookup, validation_result)
-        self._validate_mapping_differences(mapping_lookup, validation_result)
+        self._validate_rows(csv_file, validation_result)
+        self._validate_mapping_integrity(validation_result)
+        self._validate_mapping_differences(validation_result)
 
         return validation_result
 
@@ -93,12 +91,7 @@ class CSVValidationService:
             result.instance_counts.get(provider_name, 0) + 1
         )
 
-    def _validate_rows(
-        self,
-        csv_file: CSVFile,
-        result: CSVValidationResult,
-    ) -> MappingLookup:
-        mapping_lookup: MappingLookup = {}
+    def _validate_rows(self, csv_file: CSVFile, result: CSVValidationResult) -> None:
         for row in csv_file.rows:
             if not self._validate_row_structure(row, result):
                 continue
@@ -110,7 +103,7 @@ class CSVValidationService:
             if mapping_row is None:
                 continue
 
-            provider_mappings = mapping_lookup.setdefault(
+            provider_mappings = result.mapping_lookup.setdefault(
                 mapping_row.provider_instance_name, {}
             )
             state_mappings = provider_mappings.setdefault(
@@ -118,7 +111,6 @@ class CSVValidationService:
             )
 
             state_mappings.append(mapping_row)
-        return mapping_lookup
 
     def _build_mapping_row(
         self,
@@ -149,11 +141,8 @@ class CSVValidationService:
             is_on_call_state=is_on_call,
         )
 
-    def _validate_mapping_differences(
-        self,
-        mapping_lookup: MappingLookup,
-        result: CSVValidationResult,
-    ) -> None:
+    def _validate_mapping_differences(self, result: CSVValidationResult) -> None:
+        mapping_lookup = result.mapping_lookup
         if not mapping_lookup:
             return
         result.checks_run.add(VALIDATION_CHECK.CASE_DIFFERENCE)
@@ -230,11 +219,8 @@ class CSVValidationService:
                         )
                     )
 
-    def _validate_mapping_integrity(
-        self,
-        mapping_lookup: MappingLookup,
-        result: CSVValidationResult,
-    ) -> None:
+    def _validate_mapping_integrity(self, result: CSVValidationResult) -> None:
+        mapping_lookup = result.mapping_lookup
         if not mapping_lookup:
             return
         result.checks_run.update(
