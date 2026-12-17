@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .mapping_lookup import MappingLookup
     from .csv_validation_issue import CSVValidationIssue
+    from .provider_rule_coverage import ProviderRuleCoverage
 from dataclasses import dataclass, field
 from ...enums import VALIDATION_STATUS, VALIDATION_SEVERITY, VALIDATION_CHECK
 
@@ -16,6 +17,7 @@ class CSVValidationResult:
     total_rows: int = 0
     checks_run: set[VALIDATION_CHECK] = field(default_factory=set)
     mapping_lookup: MappingLookup = field(default_factory=dict)
+    rule_coverage: dict[str, ProviderRuleCoverage] = field(default_factory=dict)
 
     @property
     def errors(self) -> list[CSVValidationIssue]:
