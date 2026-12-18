@@ -63,6 +63,42 @@ class CLI:
         question = questionary.password(question)
         return question.ask()
 
-    def checkbox(self, question: str, choices: list[Choice]) -> Choice:
+    def checkbox(self, question: str, choices: list[Choice]) -> list[Choice] | None:
         question = questionary.checkbox(question, choices=choices)
         return question.ask()
+
+    def path_input(self, question: str) -> str | None:
+        return questionary.path(question).ask()
+
+    def print_key_value(
+        self,
+        label: str,
+        value: str | int,
+        width: int = 34,
+    ) -> None:
+        width = max(width, len(label) + 2)
+        self.print_info(f"{label:<{width}}{value}")
+
+    def print_section_header(self, title: str, color: str = "green") -> None:
+        self.print_info("")
+        self.print_color(title, color)
+        self.print_color("----------------------------------------------------", color)
+        self.print_info("")
+
+    def print_separator(self, color: str = "green") -> None:
+        self.print_info("")
+        self.print_color("----------------------------------------------------", color)
+
+    def print_key_value_colored(
+        self, label: str, status: str, status_color: str, width: int = 34
+    ) -> None:
+        self.end_progress()
+        width = max(width, len(label) + 2)
+        questionary.print(
+            f"{label:<{width}}",
+            end="",
+        )
+        questionary.print(
+            status,
+            style=f"bold fg:{status_color}",
+        )

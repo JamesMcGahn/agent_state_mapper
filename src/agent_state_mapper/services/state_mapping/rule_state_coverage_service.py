@@ -27,9 +27,11 @@ class RuleStateCoverageService:
         result: CSVValidationResult,
     ) -> None:
         result.checks_run.add(VALIDATION_CHECK.RULE_STATE_COVERAGE)
-
+        self._cli.print_status("Starting Validation of Rule State Coverage")
         for rule_state in rule_states:
+
             provider_name = rule_state.provider.name
+            self._cli.print_status(f"Checking for coverage of {provider_name}.")
             required_states = set(rule_state.states)
             mapped_states = set(result.mapping_lookup.get(provider_name, {}))
             coverage = ProviderRuleCoverage(
@@ -40,6 +42,7 @@ class RuleStateCoverageService:
             result.rule_coverage[provider_name] = coverage
             if not coverage.is_complete:
                 self._report_missing_states(coverage, result)
+        self._cli.print_status("Completed Validation of Rule State Coverage")
 
     def _report_missing_states(
         self, coverage: ProviderRuleCoverage, result: CSVValidationResult

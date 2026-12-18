@@ -11,6 +11,7 @@ import csv
 
 from .base_file import BaseFile
 from ...models.file import CSVRow, CSVFile
+from ...errors.file import InvalidCSVFormatError
 
 
 class CSVFileService(BaseFile):
@@ -24,7 +25,10 @@ class CSVFileService(BaseFile):
             self._cli.print_error(msg)
             raise OSError(msg)
 
+        self._validate_file_signature(csv_path)
+
         with open(csv_path, mode="r", newline="", encoding="utf-8") as file:
+            self._cli.print_status(f"Reading CSV file : {csv_path}")
             header = file.readline().rstrip("\r\n")
             has_bom = header.startswith("\ufeff")
             header = header.removeprefix("\ufeff")
@@ -46,3 +50,20 @@ class CSVFileService(BaseFile):
             return CSVRow(
                 line_num=line_num, row=None, raw_line=raw_line, parse_error=str(e)
             )
+
+    def _validate_file_signature(self, csv_path: Path) -> None:
+        with csv_path.open("rb") as file:
+            signature = file.read(8)
+
+            if signature.startswith(
+                (
+                    b"PK\x03\x04",
+                    b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",
+                )
+            ):
+                raise InvalidCSVFormatError(
+                    "This file appears to be an Excel workbook or another binary "
+                    "container renamed to CSV. Use Save As to export it as "
+                    "CSV (Comma delimited). Changing the file extension alone "
+                    "does not convert the file."
+                )

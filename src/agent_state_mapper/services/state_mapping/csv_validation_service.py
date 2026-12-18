@@ -21,14 +21,19 @@ class CSVValidationService:
         self._cli = cli
 
     def validate(self, csv_file: CSVFile) -> CSVValidationResult:
-
+        self._cli.print_status("Starting Validation on CSV file.")
         validation_result = CSVValidationResult(total_rows=len(csv_file.rows))
+        self._cli.print_status("Validating File Format.")
         self._validate_file_format(csv_file, validation_result)
+        self._cli.print_status("Validating File Header.")
         self._validate_header(csv_file, validation_result)
+        self._cli.print_status("Validating File Rows.")
         self._validate_rows(csv_file, validation_result)
+        self._cli.print_status("Validating Mapping Integrity.")
         self._validate_mapping_integrity(validation_result)
+        self._cli.print_status("Validating Mapping Differences.")
         self._validate_mapping_differences(validation_result)
-
+        self._cli.print_status("Completed Validating CSV File.")
         return validation_result
 
     def _validate_file_format(
@@ -243,7 +248,10 @@ class CSVValidationService:
                             CSVValidationIssue(
                                 check=VALIDATION_CHECK.DUPLICATE_MAPPING,
                                 severity=VALIDATION_SEVERITY.ERROR,
-                                message=f"{provider_name} Duplicate mapping of {state.state} {state.aux} ",
+                                message=(
+                                    f"{provider_name} — ProviderState={state.state!r}, AuxCode={state.aux!r}\n"
+                                    f"Duplicate mapping to {row.intradiem_state!r}."
+                                ),
                                 line_num=row.line_num,
                                 related_line_num=original.line_num,
                             )
@@ -255,7 +263,10 @@ class CSVValidationService:
                                 CSVValidationIssue(
                                     check=VALIDATION_CHECK.CONFLICTING_MAPPING,
                                     severity=VALIDATION_SEVERITY.ERROR,
-                                    message=f"{provider_name} Two different mappings for {state.state} {state.aux} ",
+                                    message=(
+                                        f"{provider_name} — ProviderState={state.state!r}, AuxCode={state.aux!r}\n"
+                                        f"Conflicting Intradiem states {original.intradiem_state!r} and {row.intradiem_state!r}."
+                                    ),
                                     line_num=row.line_num,
                                     related_line_num=original.line_num,
                                 )

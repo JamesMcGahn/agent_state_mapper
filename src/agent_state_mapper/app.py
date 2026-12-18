@@ -31,10 +31,16 @@ from .services.provider import (
     ProviderResolver,
 )
 
-from .services.state_mapping import StateMappingAnalyzer, StateMappingSheetService
+from .services.state_mapping import (
+    StateMappingAnalyzer,
+    StateMappingSheetService,
+    CSVValidationService,
+    RuleStateCoverageService,
+    CSVValidationReportService,
+)
 from .db import SQLConnectionManager, MariaDBConnectionManager
 from .services.file import TomlFileService, CSVFileService
-from .workflows import ValidateStateMappingFlow
+from .workflows import ValidateCSVStateMappingFlow
 from .workflows.v10 import (
     V10_Runner,
     V10TenantSelectionFlow,
@@ -139,6 +145,9 @@ class App:
             self.cli, get_configs=self._config_service.get_state_config
         )
         self._state_mapping_sheet_service = StateMappingSheetService(self.cli)
+        self._csv_validation_service = CSVValidationService(self.cli)
+        self._rule_state_coverage_service = RuleStateCoverageService(self.cli)
+        self._csv_validation_report_service = CSVValidationReportService(self.cli)
 
         # -----v10 FLOWS-------
         self._v10_tenant_selection_flow = V10TenantSelectionFlow(
@@ -212,9 +221,16 @@ class App:
                 tenant_selection_flow=self._v11_tenant_selection_flow,
             ).run()
         elif choice == MAIN_RUN_MENU.VALIDATE_STATE_MAPPING_CSV:
-            ValidateStateMappingFlow(
+            ValidateCSVStateMappingFlow(
                 cli=self.cli,
                 prompts=self.prompts,
+                config_service=self._config_service,
+                provider_service=self._provider_service,
+                tenant_selection_flow=self._v10_tenant_selection_flow,
+                csv_file_service=self._csv_file_service,
+                csv_validation_service=self._csv_validation_service,
+                rule_state_coverage_service=self._rule_state_coverage_service,
+                csv_validation_report_service=self._csv_validation_report_service,
             ).run()
         else:
             return

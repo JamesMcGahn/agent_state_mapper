@@ -6,6 +6,8 @@ from ..__version__ import __version__
 from ..cli import CLI
 from ..enums.menus import MAIN_RUN_MENU, V10_RUN_MENU, V11_RUN_MENU
 from ..models.intra import NameSpace, Node, Tenant
+from ..models.provider import Provider
+from pathlib import Path
 
 
 class Prompts:
@@ -126,4 +128,33 @@ class Prompts:
         if provider_selection is None:
             raise KeyboardInterrupt
 
+        return provider_selection
+
+    def prompt_user_for_csv_file(self) -> Path:
+
+        while True:
+            path = self.cli.path_input("Enter the path to the CSV file:")
+            if path is None:
+                raise KeyboardInterrupt
+            path = path.strip()
+
+            if len(path) >= 2 and path[0] == path[-1] and path[0] in ('"', "'"):
+                path = path[1:-1]
+
+            csv_path = Path(path).expanduser()
+            if csv_path.is_file() and csv_path.suffix.lower() == ".csv":
+                return csv_path
+
+            self.cli.print_warn("Please select a valid .csv file.")
+
+    def prompt_for_provider_selection(
+        self, providers: list[Provider]
+    ) -> list[Provider] | None:
+        provider_list = [
+            Choice(title=provider.name, value=provider, checked=True)
+            for provider in providers
+        ]
+        provider_selection = self.cli.checkbox("Select Providers:", provider_list)
+        if provider_selection is None:
+            return None
         return provider_selection

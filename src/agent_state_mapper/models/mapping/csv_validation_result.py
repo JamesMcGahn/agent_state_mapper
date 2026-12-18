@@ -18,6 +18,9 @@ class CSVValidationResult:
     checks_run: set[VALIDATION_CHECK] = field(default_factory=set)
     mapping_lookup: MappingLookup = field(default_factory=dict)
     rule_coverage: dict[str, ProviderRuleCoverage] = field(default_factory=dict)
+    excluded_providers: set[str] = field(default_factory=set)
+    failed_providers: set[str] = field(default_factory=set)
+    coverage_incomplete: bool = False
 
     @property
     def errors(self) -> list[CSVValidationIssue]:
@@ -44,13 +47,23 @@ class CSVValidationResult:
         return bool(self.warnings)
 
     @property
+    def has_incomplete_coverage(self) -> bool:
+        return self.coverage_incomplete or bool(self.failed_providers)
+
+    @property
     def is_valid(self) -> bool:
-        return not self.has_errors
+        return self.status in {
+            VALIDATION_STATUS.PASSED,
+            VALIDATION_STATUS.PASSED_WITH_WARNINGS,
+        }
 
     @property
     def status(self) -> VALIDATION_STATUS:
         if self.has_errors:
             return VALIDATION_STATUS.FAILED
+
+        if self.has_incomplete_coverage:
+            return VALIDATION_STATUS.INCOMPLETE
 
         if self.has_warnings:
             return VALIDATION_STATUS.PASSED_WITH_WARNINGS
@@ -75,6 +88,12 @@ class CSVValidationResult:
         if any(issue.severity == VALIDATION_SEVERITY.ERROR for issue in check_issues):
             return VALIDATION_STATUS.FAILED
 
+        if (
+            check == VALIDATION_CHECK.RULE_STATE_COVERAGE
+            and self.has_incomplete_coverage
+        ):
+            return VALIDATION_STATUS.INCOMPLETE
+
         if any(issue.severity == VALIDATION_SEVERITY.WARNING for issue in check_issues):
             return VALIDATION_STATUS.PASSED_WITH_WARNINGS
 
@@ -85,9 +104,21 @@ class CSVValidationResult:
         return len(self.instance_counts)
 
     @property
-    def total_instance_rows(self) -> int:
+    def total_instances_rows(self) -> int:
         return sum(self.instance_counts.values())
 
     @property
     def unattributed_rows(self) -> int:
-        return self.total_rows - self.total_instance_rows
+        return self.total_rows - self.total_instances_rows
+
+    @property
+    def total_required_states(self) -> int:
+        return sum(coverage.required_count for coverage in self.rule_coverage.values())
+
+    @property
+    def total_covered_states(self) -> int:
+        return sum(coverage.covered_count for coverage in self.rule_coverage.values())
+
+    @property
+    def total_missing_states(self) -> int:
+        return sum(coverage.missing_count for coverage in self.rule_coverage.values())
