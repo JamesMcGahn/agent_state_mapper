@@ -15,3 +15,4 @@ class CSVValidationIssue:
     line_num: int | None = None
     field_name: str | None = None
     related_line_num: int | None = None
+    affected_lines: tuple[int, ...] = ()

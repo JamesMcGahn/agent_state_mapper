@@ -150,6 +150,10 @@ class CSVValidationReportService:
             color = "yellow"
 
         self._cli.print_section_header(f"{title} ({len(issues)})", color)
+        if any(issue.check == VALIDATION_CHECK.POTENTIAL_TYPO for issue in issues):
+            self._cli.print_warn(
+                "Potential typos are suggestions only. Review the highlighted values for spelling, formatting, or copy & paste errors. Custom values may be intentional."
+            )
         sorted_issues = sorted(
             issues,
             key=lambda issue: (issue.line_num is None, issue.line_num),
@@ -161,8 +165,9 @@ class CSVValidationReportService:
     def _display_issue(self, issue: CSVValidationIssue) -> None:
         details = []
 
-        if issue.line_num is not None:
-            details.append(f"Line {issue.line_num}")
+        line_ref = self._format_issue_lines(issue)
+        if line_ref is not None:
+            details.append(line_ref)
 
         if issue.field_name is not None:
             details.append(issue.field_name)
@@ -175,3 +180,13 @@ class CSVValidationReportService:
             self._cli.print_info(" | ".join(details))
         self._cli.print_info(issue.message)
         self._cli.print_info("")
+
+    def _format_issue_lines(self, issue: CSVValidationIssue) -> str | None:
+        if len(issue.affected_lines) > 1:
+            return "Lines " + ", ".join(str(line) for line in issue.affected_lines)
+        elif issue.affected_lines:
+            return f"Line {issue.affected_lines[0]}"
+        elif issue.line_num is not None:
+            return f"Line {issue.line_num}"
+        else:
+            return None
