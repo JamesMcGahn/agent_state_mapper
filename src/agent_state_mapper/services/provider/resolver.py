@@ -25,6 +25,17 @@ class ProviderResolver:
         self._get_configs = get_configs
         self._prompt = prompts
 
+    def resolve_by_alias(self, provider: Provider) -> ProviderStates | None:
+        msg = f"Resolving Provider {provider.name} to configured providers."
+        self._cli.print_info(msg)
+        state_configs = self._get_configs()
+        provider_configs = state_configs.providers
+        for provider_config in provider_configs:
+            if provider.provider_type in provider_config.aliases:
+                return provider_config
+
+        return None
+
     def resolve(
         self, provider: Provider, observed_states: StatesResult
     ) -> ProviderResolution:
@@ -32,9 +43,8 @@ class ProviderResolver:
         self._cli.print_info(msg)
         state_configs = self._get_configs()
         provider_configs = state_configs.providers
-        match = self._find_matched_provider_by_alias(
-            provider, provider_configs, observed_states
-        )
+
+        match = self._find_matched_provider_by_alias(provider, observed_states)
         if match is not None:
             msg = f"Resolved Provider {provider.name} - {provider.guid} as {match.config.name}."
             self._cli.print_info(msg)
@@ -114,29 +124,24 @@ class ProviderResolver:
         return None
 
     def _find_matched_provider_by_alias(
-        self,
-        provider: Provider,
-        provider_configs: list[ProviderStates],
-        observed_states: StatesResult,
+        self, provider: Provider, observed_states: StatesResult
     ) -> ProviderResolution | None:
+        match_config = self.resolve_by_alias(provider)
+        if match_config is None:
+            return None
 
-        for provider_config in provider_configs:
-
-            if provider.provider_type in provider_config.aliases:
-                match_by = PROVIDER_MATCH_BY.ALIAS
-                matched_states, unexpected_states, needs_review, match_percentage = (
-                    self._find_matched_states(provider_config, observed_states)
-                )
-                return ProviderResolution(
-                    provider=provider,
-                    config=provider_config,
-                    matched_by=match_by,
-                    matched_states=matched_states,
-                    unexpected_states=unexpected_states,
-                    needs_review=needs_review,
-                    match_percentage=match_percentage,
-                )
-        return None
+        matched_states, unexpected_states, needs_review, match_percentage = (
+            self._find_matched_states(match_config, observed_states)
+        )
+        return ProviderResolution(
+            provider=provider,
+            config=match_config,
+            matched_by=PROVIDER_MATCH_BY.ALIAS,
+            matched_states=matched_states,
+            unexpected_states=unexpected_states,
+            needs_review=needs_review,
+            match_percentage=match_percentage,
+        )
 
     def _find_matched_providers_by_state(
         self,

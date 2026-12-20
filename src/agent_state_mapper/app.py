@@ -8,7 +8,6 @@ from requests import Session
 from .services.network import NetworkClient, NetworkThrottle
 from .enums.menus import V10_RUN_MENU, MAIN_RUN_MENU
 import sys
-from .workflows.v10 import V10_Runner
 from .prompts import Prompts
 from .services.tenant import TenantService, TenantQueryWorker, TenantDAL
 from .services.tenant.v11 import V11TenantQueryWorker, V11TenantService, V11TenantDAL
@@ -32,16 +31,26 @@ from .services.provider import (
     ProviderResolver,
 )
 
-from .services.state_mapping import StateMappingAnalyzer, StateMappingSheetService
+from .services.state_mapping import (
+    StateMappingAnalyzer,
+    StateMappingSheetService,
+    CSVValidationService,
+    RuleStateCoverageService,
+    CSVValidationReportService,
+    TypoMatcher,
+    TypoReferenceBuilder,
+    CSVTypoDetectionService,
+)
 from .db import SQLConnectionManager, MariaDBConnectionManager
-from .services.file import TomlFileService
-
+from .services.file import TomlFileService, CSVFileService, TextFileService
 from .workflows.v10 import (
+    V10_Runner,
     V10TenantSelectionFlow,
     TenantACDMappingFlow,
     TenantIDEAuditFlow,
     TenantCleanUpAuditFlow,
     TenantProvidersConfig,
+    ValidateCSVStateMappingFlow,
 )
 
 from .workflows.v11 import V11_Runner, V11TenantSelectionFlow
@@ -69,6 +78,8 @@ class App:
         self._network_client = NetworkClient(self._http_session)
         self.prompts = Prompts(self.cli)
         self._json_file_service = JSONFileService(self.cli)
+        self._csv_file_service = CSVFileService(self.cli)
+        self._text_file_service = TextFileService(self.cli)
         self._sql_conn_manager = SQLConnectionManager(self.cli)
         self._mariadb_conn_manager = MariaDBConnectionManager(self.cli)
         # -----SERVICES-----
@@ -138,6 +149,14 @@ class App:
             self.cli, get_configs=self._config_service.get_state_config
         )
         self._state_mapping_sheet_service = StateMappingSheetService(self.cli)
+        self._csv_validation_service = CSVValidationService(self.cli)
+        self._rule_state_coverage_service = RuleStateCoverageService(self.cli)
+        self._csv_validation_report_service = CSVValidationReportService(self.cli)
+        self._typo_matcher = TypoMatcher()
+        self._typo_reference_builder = TypoReferenceBuilder(self._provider_resolver)
+        self._csv_typo_detection_service = CSVTypoDetectionService(
+            self.cli, self._typo_reference_builder, self._typo_matcher
+        )
 
         # -----v10 FLOWS-------
         self._v10_tenant_selection_flow = V10TenantSelectionFlow(
@@ -173,6 +192,18 @@ class App:
             json_service=self._json_file_service,
         )
 
+        self._validate_csv_state_mapping_flow = ValidateCSVStateMappingFlow(
+            cli=self.cli,
+            prompts=self.prompts,
+            provider_service=self._provider_service,
+            csv_file_service=self._csv_file_service,
+            csv_validation_service=self._csv_validation_service,
+            rule_state_coverage_service=self._rule_state_coverage_service,
+            csv_validation_report_service=self._csv_validation_report_service,
+            csv_typo_detection_service=self._csv_typo_detection_service,
+            text_file_service=self._text_file_service,
+        )
+
         # -----v11 FLOWS-------
         self._v11_tenant_selection_flow = V11TenantSelectionFlow(
             cli=self.cli,
@@ -202,6 +233,7 @@ class App:
                 tenant_idea_flow=self._tenant_idea_flow,
                 tenant_state_map_flow=self._tenant_state_mapping_flow,
                 tenant_providers_config_flow=self._tenant_providers_config_flow,
+                validate_csv_state_mapping_flow=self._validate_csv_state_mapping_flow,
             ).run()
         elif choice == MAIN_RUN_MENU.AFTER_MIGRATION:
             V11_Runner(

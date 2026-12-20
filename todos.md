@@ -60,3 +60,17 @@
 - [ ] Build a workflow that selects both platform targets and retrieves their configurations through the appropriate services.
 - [ ] Implement comparison logic over the common model, including missing entries and changed values.
 - [ ] Decide how to present comparison results and verify them with known matching and differing configurations.
+
+Phase 1 — CSV validator
+
+- [x] Add main menu option.
+- [x] Define shared CSV column headers.
+- [x] Create validation models and severity enum.
+- [x] Implement file and structural validation.
+- [x] Implement field validation.
+- [x] Implement duplicate detection.
+- [x] Implement conflicting mapping detection.
+- [x] Implement case-difference warnings.
+- [x] Implement instance-level row counts.
+- [x] Implement CLI validation report.
+- [x] Implement Typo Detection

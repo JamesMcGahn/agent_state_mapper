@@ -1,0 +1,9 @@
+from enum import StrEnum
+
+
+class CSV_QUOTE_STATE(StrEnum):
+    FIELD_START = "FIELD_START"
+    UNQUOTED = "UNQUOTED"
+    QUOTED = "QUOTED"
+    AFTER_QUOTE = "AFTER_QUOTE"
+    MALFORMED = "MALFORMED"
