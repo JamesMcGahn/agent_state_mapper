@@ -3,6 +3,7 @@ from .util import FileUtil
 from .json_write_service import JSONFileService
 from .toml_file_service import TomlFileService
 from .csv_file_service import CSVFileService
+from .text_file_service import TextFileService
 
 __all__ = [
     "FileUtil",
@@ -10,4 +11,5 @@ __all__ = [
     "JSONFileService",
     "TomlFileService",
     "CSVFileService",
+    "TextFileService",
 ]

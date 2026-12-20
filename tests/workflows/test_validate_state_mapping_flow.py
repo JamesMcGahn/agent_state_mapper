@@ -1,5 +1,6 @@
 """Exercise the CSV menu branch without interactive input or live tenant access."""
 
+import re
 from unittest.mock import Mock, call
 
 import pytest
@@ -19,7 +20,8 @@ ROW = "East,Available,Ready,01,true"
 
 
 @pytest.fixture
-def app(providers, monkeypatch):
+def app(providers, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
     application = App()
     # App constructs the workflow and binds its dependencies before the menu runs.
     application._config_service.load_v10_settings = Mock()
@@ -32,6 +34,7 @@ def app(providers, monkeypatch):
         ]
     )
     application._v10_tenant_selection_flow = Mock()
+    application._v10_tenant_selection_flow.run.return_value.tenant.name = "North"
     service = application._provider_service
     service.fetch_state_providers = Mock()
     service.fetch_state_rule_usage = Mock()
@@ -235,6 +238,7 @@ def test_unavailable_providers_keep_local_typo_detection(app, run, header, error
 )
 def test_retry_tenant_selection(app, run, error):
     tenant = Mock()
+    tenant.tenant.name = "North"
     app._v10_tenant_selection_flow.run.side_effect = [error, tenant]
     assert run().status == Status.PASSED
     assert app._v10_tenant_selection_flow.run.call_count == 2
@@ -324,9 +328,10 @@ def test_rule_data_reaches_typo_detection_before_single_report(app, run, header)
 
 
 def test_tenant_change_reuses_configuration_and_isolates_reports(
-    app, write_csv, header
+    app, write_csv, header, tmp_path
 ):
     first, second = Mock(), Mock()
+    first.tenant.name, second.tenant.name = "North", "South"
     app._v10_tenant_selection_flow.run.side_effect = [first, second]
     app.prompts.welcome_v10_menu.side_effect = [
         V10_RUN_MENU.VALIDATE_STATE_MAPPING_CSV,
@@ -344,6 +349,10 @@ def test_tenant_change_reuses_configuration_and_isolates_reports(
     assert app._csv_typo_detection_service.validate.call_count == 2
     reports = app._csv_validation_report_service.display.call_args_list
     assert len(reports) == 2
+    paths = sorted((tmp_path / "reports").rglob("*.txt"))
+    assert [path.parent.name for path in paths] == ["North", "South"]
+    for path in paths:
+        assert path.read_text(encoding="utf-8").count("STATE MAPPING CSV VALIDATION") == 1
     assert reports[0].args[0] is not reports[1].args[0]
     assert all(
         len(c.args[0].get_check_issues(Check.POTENTIAL_TYPO)) == 1 for c in reports
@@ -413,3 +422,77 @@ def test_partial_query_failure_preserves_scoped_suggestions_in_failed_report(
     assert "Line 4 | AuxCode\nProvider: Chat" in text
     assert text.count("Possible Match: 'Lunch'") == 2
     assert text.count("Potential typos are suggestions only") == 1
+
+
+@pytest.mark.parametrize(
+    "scenario, expected",
+    [
+        ("clean", Status.PASSED),
+        ("typos", Status.PASSED_WITH_WARNINGS),
+        ("bad header", Status.FAILED),
+        ("workbook", Status.FAILED),
+        ("unavailable", Status.INCOMPLETE),
+    ],
+)
+def test_saved_txt_matches_displayed_report(
+    app, run, header, tmp_path, monkeypatch, scenario, expected
+):
+    terminal = []
+
+    def render(message, *, end="\n", **kwargs):
+        terminal.append(message + end)
+
+    monkeypatch.setattr("questionary.print", render)
+    contents = None
+    if scenario == "typos":
+        contents = header + "\nEast,Hoold,Café,01,false\nEast,Hoold,Café,02,false"
+    elif scenario == "bad header":
+        contents = "bad header\n" + ROW
+    elif scenario == "workbook":
+        contents = b"PK\x03\x04binary"
+    elif scenario == "unavailable":
+        app._provider_service.fetch_state_providers.side_effect = DBConnectionError()
+
+    result = run(contents)
+    assert result.status == expected
+    (path,) = (tmp_path / "reports").rglob("*.txt")
+    assert path.parent == tmp_path / "reports" / "North"
+    assert re.fullmatch(r"report_North_CSV_validation_\d{8}-\d{6}-\d{6}\.txt", path.name)
+    text = path.read_text(encoding="utf-8")
+    assert "STATE MAPPING CSV VALIDATION" in text
+    assert "Overall Validation" in text
+    assert text.rstrip().endswith(expected.value)
+    assert "\x1b" not in text
+    assert str(path) not in text
+    screen = "".join(terminal)
+    assert screen.count(text) == 1
+    assert str(path) in screen.split(text, 1)[1]
+    if scenario == "typos":
+        assert "Lines 2, 3 | IntradiemState" in text
+        assert "Possible Match: 'Hold'" in text
+    if result.errors:
+        assert result.errors[0].message in text
+
+
+@pytest.mark.parametrize("failure", ["path", "write"])
+def test_export_failure_keeps_validation_and_terminal_report(
+    app, run, report_output, tmp_path, failure
+):
+    if failure == "path":
+        app._text_file_service.get_output_path = Mock(side_effect=PermissionError("denied"))
+    else:
+        # A file in place of a directory fails reliably even for privileged users.
+        (tmp_path / "reports").write_bytes(b"blocked")
+
+    assert run().status == Status.PASSED
+    screen = "\n".join(report_output)
+    assert "Overall Validation" in screen
+    assert "ERROR:" in screen.split("Overall Validation", 1)[1]
+    assert "File Successfully saved" not in screen
+    assert not list(tmp_path.rglob("*.txt"))
+
+
+def test_empty_display_does_not_create_report(app, run, tmp_path):
+    app._csv_validation_report_service.display = Mock()
+    assert run().status == Status.PASSED
+    assert not (tmp_path / "reports").exists()

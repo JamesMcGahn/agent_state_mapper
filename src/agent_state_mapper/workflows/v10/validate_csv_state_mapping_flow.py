@@ -6,7 +6,7 @@ if TYPE_CHECKING:
     from ...models.intra import TenantSelection
     from ...cli import CLI
     from ...prompts import Prompts
-    from ...services.file import CSVFileService
+    from ...services.file import CSVFileService, TextFileService
     from ...services.state_mapping import (
         CSVValidationService,
         RuleStateCoverageService,
@@ -36,6 +36,7 @@ class ValidateCSVStateMappingFlow:
         rule_state_coverage_service: RuleStateCoverageService,
         csv_validation_report_service: CSVValidationReportService,
         csv_typo_detection_service: CSVTypoDetectionService,
+        text_file_service: TextFileService,
     ):
         self._prompts = prompts
         self._cli = cli
@@ -45,6 +46,7 @@ class ValidateCSVStateMappingFlow:
         self._provider_service = provider_service
         self._csv_validation_report_service = csv_validation_report_service
         self._csv_typo_detection_service = csv_typo_detection_service
+        self._text_file_service = text_file_service
 
     def run(self, tenant_selection: TenantSelection) -> None:
         path = self._prompts.prompt_user_for_csv_file()
@@ -53,7 +55,7 @@ class ValidateCSVStateMappingFlow:
             self._cli.print_warn(
                 "Skipping rule state coverage and typo detection due to file format or header validation errors."
             )
-            self._csv_validation_report_service.display(validation_result)
+            self._display_and_export_report(tenant_selection, validation_result)
             return
         else:
             state_providers: list[Provider] = []
@@ -84,8 +86,26 @@ class ValidateCSVStateMappingFlow:
                 result=validation_result,
                 providers=state_providers,
             )
+        self._display_and_export_report(tenant_selection, validation_result)
 
-        self._csv_validation_report_service.display(validation_result)
+    def _display_and_export_report(
+        self, tenant_selection: TenantSelection, result: CSVValidationResult
+    ) -> None:
+        with self._cli.capture_output() as report_buffer:
+            self._csv_validation_report_service.display(result)
+        report_text = report_buffer.getvalue()
+        if report_text:
+            try:
+                output_path = self._text_file_service.get_output_path(
+                    file_name=f"{tenant_selection.tenant.name}_CSV_validation",
+                    file_ext=".txt",
+                    tenant=tenant_selection.tenant,
+                )
+                self._text_file_service.write(report_text, output_path)
+            except OSError as e:
+                self._cli.print_error(
+                    f"Error in saving the file. View the terminal screen for report. Error: {e}"
+                )
 
     def _fetch_state_providers(
         self, tenant_selection: TenantSelection

@@ -1,8 +1,29 @@
 import questionary
 from questionary import Choice
+from contextlib import contextmanager
+from collections.abc import Generator
+from io import StringIO
 
 
 class CLI:
+    def __init__(self):
+        self._capture_buffer: StringIO | None = None
+
+    @contextmanager
+    def capture_output(self) -> Generator[StringIO]:
+        previous_capture = self._capture_buffer
+        self._capture_buffer = StringIO()
+        try:
+            yield self._capture_buffer
+        finally:
+            self._capture_buffer = previous_capture
+
+    def _print(
+        self, message: str, *, style: str | None = None, end: str = "\n"
+    ) -> None:
+        questionary.print(message, style=style, end=end)
+        if self._capture_buffer is not None:
+            self._capture_buffer.write(message + end)
 
     def print_progress(self, message: str) -> None:
         width = max(len(message), getattr(self, "_progress_width", 0))
@@ -16,23 +37,23 @@ class CLI:
 
     def print_error(self, message: str) -> None:
         self.end_progress()
-        questionary.print(f"ERROR: {message}", style="bold fg:red")
+        self._print(f"ERROR: {message}", style="bold fg:red")
 
     def print_info(self, message: str) -> None:
         self.end_progress()
-        questionary.print(message)
+        self._print(message)
 
     def print_warn(self, message: str) -> None:
         self.end_progress()
-        questionary.print(message, style="bold fg:yellow")
+        self._print(message, style="bold fg:yellow")
 
     def print_status(self, message: str) -> None:
         self.end_progress()
-        questionary.print(message, style="bold fg:cyan")
+        self._print(message, style="bold fg:cyan")
 
     def print_color(self, message: str, color: str) -> None:
         self.end_progress()
-        questionary.print(message, style=f"bold fg:{color}")
+        self._print(message, style=f"bold fg:{color}")
 
     def select(self, question: str, choices: list[Choice]) -> Choice:
         question = questionary.select(question, choices)
@@ -94,11 +115,11 @@ class CLI:
     ) -> None:
         self.end_progress()
         width = max(width, len(label) + 2)
-        questionary.print(
+        self._print(
             f"{label:<{width}}",
             end="",
         )
-        questionary.print(
+        self._print(
             status,
             style=f"bold fg:{status_color}",
         )

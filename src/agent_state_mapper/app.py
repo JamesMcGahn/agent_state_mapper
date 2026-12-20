@@ -42,7 +42,7 @@ from .services.state_mapping import (
     CSVTypoDetectionService,
 )
 from .db import SQLConnectionManager, MariaDBConnectionManager
-from .services.file import TomlFileService, CSVFileService
+from .services.file import TomlFileService, CSVFileService, TextFileService
 from .workflows.v10 import (
     V10_Runner,
     V10TenantSelectionFlow,
@@ -79,6 +79,7 @@ class App:
         self.prompts = Prompts(self.cli)
         self._json_file_service = JSONFileService(self.cli)
         self._csv_file_service = CSVFileService(self.cli)
+        self._text_file_service = TextFileService(self.cli)
         self._sql_conn_manager = SQLConnectionManager(self.cli)
         self._mariadb_conn_manager = MariaDBConnectionManager(self.cli)
         # -----SERVICES-----
@@ -200,6 +201,7 @@ class App:
             rule_state_coverage_service=self._rule_state_coverage_service,
             csv_validation_report_service=self._csv_validation_report_service,
             csv_typo_detection_service=self._csv_typo_detection_service,
+            text_file_service=self._text_file_service,
         )
 
         # -----v11 FLOWS-------
