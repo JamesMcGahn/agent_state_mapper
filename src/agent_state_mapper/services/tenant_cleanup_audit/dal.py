@@ -124,7 +124,7 @@ class TenantCleanupAuditDAL:
 
     def fetch_not_inuse_custom_attributes(
         self, db: DBConnect, tenant_id: int
-    ) -> list[str, str, int]:
+    ) -> list[tuple[str, str, int]]:
         QUERY = """
             SET NOCOUNT ON
 
@@ -318,7 +318,7 @@ class TenantCleanupAuditDAL:
 
     def fetch_paused_rules(
         self, db: DBConnect, tenant_id: int
-    ) -> tuple[str, str, datetime]:
+    ) -> list[tuple[str, str, datetime]]:
         QUERY = """
             DECLARE @tenant_id INT = ?;
 

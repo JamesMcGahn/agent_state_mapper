@@ -1,9 +1,12 @@
+from unittest.mock import Mock
+
 import pytest
 
 from agent_state_mapper.db import mariadb_connect_manager as maria
 from agent_state_mapper.db import sql_connect_manager as sql
 from agent_state_mapper.errors.db import DBConnectionError, DBQueryError
 from agent_state_mapper.models.db import DBSettings
+from agent_state_mapper.services.tenant_cleanup_audit.dal import TenantCleanupAuditDAL
 
 SETTINGS = DBSettings("db.invalid", "demo", "tester", "test-password")
 
@@ -113,3 +116,34 @@ def test_maria_login_failure_does_not_suggest_network_issue(offline, capsys):
         manager.connect(SETTINGS)
     assert manager.connection is None
     assert "VPN" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("fetch", "projection"),
+    [
+        (
+            TenantCleanupAuditDAL().fetch_not_inuse_user_filters,
+            "obf.name, obf.object_filter_guid",
+        ),
+        (
+            TenantCleanupAuditDAL().fetch_not_inuse_task_filters,
+            "obf.name, obf.object_filter_guid",
+        ),
+        (
+            TenantCleanupAuditDAL().fetch_not_inuse_custom_attributes,
+            "case when ca.data_type = 1 then cg.custom_attribute_group_guid "
+            "else ca.custom_attribute_guid end as attribute_guid, ca.data_type",
+        ),
+    ],
+)
+def test_cleanup_intersects_by_guid_in_every_select(fetch, projection):
+    # Mocked database rows cannot catch a branch that still selects only names.
+    db = Mock()
+    db.fetch_all.return_value = []
+    fetch(db, 42)
+    query, params = db.fetch_all.call_args.args
+    assert params == (42,)
+    branches = " ".join(query.lower().split()).split(" intersect ")
+    for branch in branches:
+        select = branch.partition(" from ")[0]
+        assert projection in select

@@ -1,5 +1,6 @@
 import json
 from datetime import datetime
+from uuid import UUID
 
 import pytest
 from openpyxl import load_workbook
@@ -73,11 +74,14 @@ def test_cleanup_and_ide_exports(offline):
     when = datetime(2025, 3, 2, 12, 10)
     offline.cursor.fetchall.side_effect = [
         TENANTS,
-        [("Z",), ("A",)],
-        [("Task",)],
-        [("=1+2",)],
-        [("Pause", when)],
-        [("A", "B", "ab", "Team", "User", "public")],
+        [("Z", UUID(int=1)), ("A", UUID(int=2)), ("A", UUID(int=3))],
+        [("Task", "task-id")],
+        [("=1+2", "attribute-id", 2), ("Team", "group-id", 1)],
+        [("Pause", "rule-id", when)],
+        [
+            ("A", "B", "ab", "Team", "team-id", "User", "public"),
+            ("C", "D", "cd", "Mine", "mine-id", "Task", "private"),
+        ],
         [
             ("9", "x", "bad", "Demo", "A", "B", "ab", when),
             ("10", "y", 42, "Demo", "C", "D", "cd", when),
@@ -85,12 +89,39 @@ def test_cleanup_and_ide_exports(offline):
     ]
     offline.run(*START, V10.CLEANUP_QUERIES, V10.TENANT_IDE_VERSIONS, V10.QUIT)
     book = workbook(offline, "cleanup")
-    assert list(book["User Filters"].values)[1:] == [("A",), ("Z",)]
-    assert book["Task Filters"]["A2"].value == "Task"
+    assert list(book["User Filters"].values) == [
+        ("User Filters Name", "User Filter Guid"),
+        ("A", str(UUID(int=2))),
+        ("A", str(UUID(int=3))),
+        ("Z", str(UUID(int=1))),
+    ]
+    assert list(book["Task Filters"].values) == [
+        ("Task Filters", "Task Filter Guid"),
+        ("Task", "task-id"),
+    ]
+    assert list(book["Attributes"].values) == [
+        ("Attributes", "Attribute Guid", "Data Type"),
+        ("=1+2", "attribute-id", 2),
+        ("Team", "group-id", 1),
+    ]
     assert book["Attributes"]["A2"].data_type == "s"
-    assert book["Attributes"]["A2"].value == "=1+2"
-    assert book["Paused Rules"]["B2"].value == "2025-03-02 12:10:00"
-    assert book["Assignment Filter"]["F2"].value == "public"
+    assert list(book["Paused Rules"].values) == [
+        ("Rule", "Rule Guid", "Paused Time"),
+        ("Pause", "rule-id", "2025-03-02 12:10:00"),
+    ]
+    assert list(book["Assignment Filter"].values) == [
+        (
+            "First Name",
+            "Last Name",
+            "Login",
+            "Filter Name",
+            "Filter Guid",
+            "Filter Type",
+            "Public or Private",
+        ),
+        ("C", "D", "cd", "Mine", "mine-id", "Task", "private"),
+        ("A", "B", "ab", "Team", "team-id", "User", "public"),
+    ]
     ide = workbook(offline, "ide_versions")["IDE Versions"]
     assert list(ide.values)[1:] == [
         ("10", "y", "cd", "C", "D", "Demo", "2025-03-02 12:10:00")
@@ -426,7 +457,7 @@ def test_audit_exports_preserve_mixed_timestamps(offline):
         [],  # User filters
         [],  # Task filters
         [],  # Attributes
-        [(f"Rule {i}", stamp) for i, stamp in enumerate(timestamps)],
+        [(f"Rule {i}", f"rule-{i}", stamp) for i, stamp in enumerate(timestamps)],
         [],  # Assignment filters
         [
             (f"v{i}", f"id{i}", 42, "Demo", "A", "B", f"user{i}", stamp)
@@ -437,9 +468,9 @@ def test_audit_exports_preserve_mixed_timestamps(offline):
 
     cleanup = workbook(offline, "cleanup")
     assert list(cleanup["Paused Rules"].values)[1:] == [
-        ("Rule 0", None),
-        ("Rule 1", formatted),
-        ("Rule 2", "2025-03-02 12:10:00"),
+        ("Rule 0", "rule-0", None),
+        ("Rule 1", "rule-1", formatted),
+        ("Rule 2", "rule-2", "2025-03-02 12:10:00"),
     ]
     ide = workbook(offline, "ide_versions")
     rows = list(ide["IDE Versions"].values)[1:]
