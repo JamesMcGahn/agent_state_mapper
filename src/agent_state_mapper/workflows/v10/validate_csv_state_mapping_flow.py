@@ -3,25 +3,25 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..models.intra import TenantSelection
-    from ..cli import CLI
-    from ..prompts import Prompts
-    from ..services.file import CSVFileService
-    from ..services.state_mapping import (
+    from ...models.intra import TenantSelection
+    from ...cli import CLI
+    from ...prompts import Prompts
+    from ...services.file import CSVFileService
+    from ...services.state_mapping import (
         CSVValidationService,
         RuleStateCoverageService,
         CSVValidationReportService,
+        CSVTypoDetectionService,
     )
-    from .v10.tenant_selection_flow import V10TenantSelectionFlow
-    from ..services.config import ConfigService
-    from ..services.provider import ProviderService
 
-from ..models.mapping import CSVValidationResult, CSVValidationIssue
-from ..enums import VALIDATION_CHECK, VALIDATION_SEVERITY, VALIDATION_STATUS
+    from ...services.provider import ProviderService
+    from ...models.provider import Provider
+
+from ...models.mapping import CSVValidationResult, CSVValidationIssue
+from ...enums import VALIDATION_CHECK, VALIDATION_SEVERITY, VALIDATION_STATUS
 from pathlib import Path
-from ..errors import TenantSelectionError, ConfigError
-from ..errors.db import DBConnectionError, DBQueryError
-from ..errors.file import InvalidCSVFormatError
+from ...errors.db import DBConnectionError, DBQueryError
+from ...errors.file import InvalidCSVFormatError
 
 
 class ValidateCSVStateMappingFlow:
@@ -30,68 +30,78 @@ class ValidateCSVStateMappingFlow:
         self,
         cli: CLI,
         prompts: Prompts,
-        config_service: ConfigService,
         provider_service: ProviderService,
-        tenant_selection_flow: V10TenantSelectionFlow,
         csv_file_service: CSVFileService,
         csv_validation_service: CSVValidationService,
         rule_state_coverage_service: RuleStateCoverageService,
         csv_validation_report_service: CSVValidationReportService,
+        csv_typo_detection_service: CSVTypoDetectionService,
     ):
-        self._config_service = config_service
         self._prompts = prompts
         self._cli = cli
         self._csv_file_service = csv_file_service
         self._csv_validation_service = csv_validation_service
         self._rule_state_coverage_service = rule_state_coverage_service
-        self._tenant_selection_flow = tenant_selection_flow
         self._provider_service = provider_service
         self._csv_validation_report_service = csv_validation_report_service
+        self._csv_typo_detection_service = csv_typo_detection_service
 
-    def run(self) -> None:
+    def run(self, tenant_selection: TenantSelection) -> None:
         path = self._prompts.prompt_user_for_csv_file()
         validation_result = self._validate_csv(path)
-        if not self._can_validate_rule_coverage(validation_result):
+        if not self._can_validate_mappings(validation_result):
             self._cli.print_warn(
-                "Skipping rule state coverage due to file format "
-                "or header validation errors."
+                "Skipping rule state coverage and typo detection due to file format or header validation errors."
             )
-        elif not self._load_v10_app_config():
-            validation_result.coverage_incomplete = True
+            self._csv_validation_report_service.display(validation_result)
+            return
         else:
-            tenant_selection = self.prompt_user_for_tenant()
-            if tenant_selection is None:
+            state_providers: list[Provider] = []
+            try:
+                state_providers.extend(self._fetch_state_providers(tenant_selection))
+            except DBQueryError, DBConnectionError:
+                self._cli.print_warn(
+                    "Could not load providers. Skipping rule state coverage. Local typo detection will continue."
+                )
                 validation_result.coverage_incomplete = True
-                self._cli.print_warn("Skipping rule state coverage")
+
             else:
-                self._validate_rule_coverage(tenant_selection, validation_result)
+                if not state_providers:
+                    self._cli.print_warn(
+                        "No Providers found - Skipping Rule State Coverage"
+                    )
+
+                if state_providers:
+                    self._validate_rule_coverage(
+                        tenant_selection=tenant_selection,
+                        state_providers=state_providers,
+                        result=validation_result,
+                    )
+                else:
+                    validation_result.coverage_incomplete = True
+
+            self._csv_typo_detection_service.validate(
+                result=validation_result,
+                providers=state_providers,
+            )
 
         self._csv_validation_report_service.display(validation_result)
+
+    def _fetch_state_providers(
+        self, tenant_selection: TenantSelection
+    ) -> list[Provider]:
+        call_providers = self._provider_service.fetch_state_providers(
+            tenant_selection=tenant_selection
+        )
+        return call_providers.acd_providers + call_providers.chat_providers
 
     def _validate_rule_coverage(
         self,
         tenant_selection: TenantSelection,
+        state_providers: list[Provider],
         result: CSVValidationResult,
     ) -> None:
-        try:
-            call_providers = self._provider_service.fetch_state_providers(
-                tenant_selection=tenant_selection
-            )
-            state_providers = (
-                call_providers.acd_providers + call_providers.chat_providers
-            )
-            if not state_providers:
-                result.coverage_incomplete = True
-                self._cli.print_warn(
-                    "No ACD or chat providers were found for this tenant."
-                )
-                return
-        except DBQueryError, DBConnectionError:
-            self._cli.print_warn(
-                "Error retreiving Providers from database. Skipping rule state coverage."
-            )
-            result.coverage_incomplete = True
-            return
+
         providers_selection = self._prompts.prompt_for_provider_selection(
             state_providers
         )
@@ -131,34 +141,7 @@ class ValidateCSVStateMappingFlow:
 
         self._rule_state_coverage_service.validate(providers_rule_states, result)
 
-    def prompt_user_for_tenant(self) -> TenantSelection | None:
-        while True:
-            try:
-                return self._tenant_selection_flow.run()
-            except TenantSelectionError:
-                response = self._handle_prompt_tenant_error(
-                    "Please select a tenant before running one of the actions."
-                )
-                if not response:
-                    return None
-            except DBConnectionError:
-                response = self._handle_prompt_tenant_error()
-                if not response:
-                    return None
-            except DBQueryError:
-                response = self._handle_prompt_tenant_error("Query Failed - Try again.")
-                if not response:
-                    return None
-
-    def _handle_prompt_tenant_error(self, msg: str | None = None) -> bool:
-        if msg:
-            self._cli.print_error(msg)
-        self._cli.print_warn("Remember to run the application on the VPN!")
-        return self._prompts.prompt_user_for_yes_no_question(
-            "Retry tenant selection? Select No to display local results only."
-        )
-
-    def _can_validate_rule_coverage(
+    def _can_validate_mappings(
         self,
         result: CSVValidationResult,
     ) -> bool:
@@ -175,14 +158,6 @@ class ValidateCSVStateMappingFlow:
             result.get_check_status(check) in acceptable_statuses
             for check in required_checks
         )
-
-    def _load_v10_app_config(self) -> bool:
-        try:
-            self._config_service.load_v10_settings()
-            return True
-        except ConfigError as e:
-            self._cli.print_error(f"Error loading v10 config: {e}")
-        return False
 
     def _validate_csv(self, csv_path: Path) -> CSVValidationResult:
         try:

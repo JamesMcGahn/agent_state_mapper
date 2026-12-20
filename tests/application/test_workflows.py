@@ -220,7 +220,7 @@ def test_csv_menu_only_queries_selected_providers(
         [(guid, "Idle", aux, 1)],
     ]
     offline.cursor.fetchone.return_value = None
-    offline.run(Main.VALIDATE_STATE_MAPPING_CSV, "North", 42, Main.QUIT)
+    offline.run(*START, V10.VALIDATE_STATE_MAPPING_CSV, V10.RETURN_TO_MAIN, Main.QUIT)
     output = " ".join(capsys.readouterr().out.split())
     assert "Excluded Providers 1" in output
     assert "Queried Provider Totals 1 1 0" in output

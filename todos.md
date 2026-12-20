@@ -64,13 +64,13 @@
 Phase 1 — CSV validator
 
 - [x] Add main menu option.
-- [ ] Define shared CSV column headers.
-- [ ] Create validation models and severity enum.
-- [ ] Implement file and structural validation.
-- [ ] Implement field validation.
-- [ ] Implement duplicate detection.
-- [ ] Implement conflicting mapping detection.
-- [ ] Implement case-difference warnings.
-- [ ] Implement instance-level row counts.
-- [ ] Implement CLI validation report.
-- [ ] Add permanent import reminder.
+- [x] Define shared CSV column headers.
+- [x] Create validation models and severity enum.
+- [x] Implement file and structural validation.
+- [x] Implement field validation.
+- [x] Implement duplicate detection.
+- [x] Implement conflicting mapping detection.
+- [x] Implement case-difference warnings.
+- [x] Implement instance-level row counts.
+- [x] Implement CLI validation report.
+- [x] Implement Typo Detection

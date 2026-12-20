@@ -48,8 +48,37 @@ def test_report_orders_issues_with_context_and_separate_counts(render):
     assert "Line 4 | IsOnCallState" in text
     assert "Line 8 | Related line 2" in text
     assert "Line 7 | ProviderState | Related line 3" in text
+    assert "Potential typos are suggestions only" not in text
     assert "Line None" not in text
     assert re.search(r"Overall Validation +FAILED", text)
+
+
+def test_grouped_typo_report_shows_guidance_once_and_counts_groups(render):
+    result = CSVValidationResult(
+        checks_run={Check.POTENTIAL_TYPO, Check.CASE_DIFFERENCE},
+        issues=[
+            CSVValidationIssue(
+                Check.POTENTIAL_TYPO, Severity.WARNING, "Single typo",
+                line_num=7, field_name="ProviderState", affected_lines=(7,),
+            ),
+            CSVValidationIssue(Check.CASE_DIFFERENCE, Severity.WARNING, "Case", 4),
+            CSVValidationIssue(
+                Check.POTENTIAL_TYPO, Severity.WARNING,
+                "Value: 'Hoold'\nPossible Match: 'Hold'\nReference: Known V11 State",
+                line_num=2, field_name="IntradiemState", affected_lines=(2, 5, 8),
+            ),
+        ],
+    )
+    text = render(result)
+    guidance = "Potential typos are suggestions only"
+    assert text.count(guidance) == 1
+    assert text.index("WARNINGS (3)") < text.index(guidance) < text.index("[Potential Typos]")
+    assert text.count("[Potential Typos]") == 2
+    assert "Lines 2, 5, 8 | IntradiemState\nValue: 'Hoold'" in text
+    assert "Possible Match: 'Hold'\nReference: Known V11 State" in text
+    assert "Line 7 | ProviderState" in text
+    assert re.search(r"Potential Typos\s+PASSED WITH WARNINGS", text)
+    assert re.search(r"Overall Validation\s+PASSED WITH WARNINGS", text)
 
 
 def test_mixed_provider_table_keeps_successful_counts(render):
