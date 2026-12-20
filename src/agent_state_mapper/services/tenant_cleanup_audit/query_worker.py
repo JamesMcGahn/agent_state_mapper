@@ -25,29 +25,33 @@ class TenantCleanupAuditQueryWorker:
 
     def not_inuse_user_filters(self, db: DBConnect, tenant: Tenant) -> list[UserFilter]:
         user_filters = []
-        for name in self.dal.fetch_not_inuse_user_filters(db, tenant.tenant_id):
-            user_filters.append(UserFilter(name=name))
+        for name, guid in self.dal.fetch_not_inuse_user_filters(db, tenant.tenant_id):
+            user_filters.append(UserFilter(name=name, guid=guid))
         return user_filters
 
     def not_inuse_task_filters(self, db: DBConnect, tenant: Tenant) -> list[TaskFilter]:
         task_filters = []
-        for name in self.dal.fetch_not_inuse_task_filters(db, tenant.tenant_id):
-            task_filters.append(TaskFilter(name=name))
+        for name, guid in self.dal.fetch_not_inuse_task_filters(db, tenant.tenant_id):
+            task_filters.append(TaskFilter(name=name, guid=guid))
         return task_filters
 
     def not_inuse_custom_attributes(
         self, db: DBConnect, tenant: Tenant
     ) -> list[CustomAttribute]:
         attributes = []
-        for name in self.dal.fetch_not_inuse_custom_attributes(db, tenant.tenant_id):
-            attributes.append(CustomAttribute(name=name))
+        for name, guid, data_type in self.dal.fetch_not_inuse_custom_attributes(
+            db, tenant.tenant_id
+        ):
+            attributes.append(
+                CustomAttribute(name=name, guid=guid, data_type=data_type)
+            )
         return attributes
 
     def paused_rules(self, db: DBConnect, tenant: Tenant) -> list[PausedRule]:
         attributes = []
-        for name, time in self.dal.fetch_paused_rules(db, tenant.tenant_id):
+        for name, guid, time in self.dal.fetch_paused_rules(db, tenant.tenant_id):
 
-            attributes.append(PausedRule(name=name, paused_date=time))
+            attributes.append(PausedRule(name=name, guid=guid, paused_date=time))
         return attributes
 
     def assignment_filters(
@@ -59,6 +63,7 @@ class TenantCleanupAuditQueryWorker:
             last_name,
             login,
             filter_name,
+            filter_guid,
             filter_type,
             public_private,
         ) in self.dal.fetch_assigment_filters(db, tenant.tenant_id):
@@ -69,6 +74,7 @@ class TenantCleanupAuditQueryWorker:
                     last_name=last_name,
                     login=login,
                     filter_name=filter_name,
+                    filter_guid=filter_guid,
                     filter_type=filter_type,
                     is_public=public_private == "public",
                 )

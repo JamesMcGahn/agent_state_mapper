@@ -34,16 +34,24 @@ class TenantCleanupAuditSheetService(SheetService):
 
         sheets = [
             self._build_name_sheets(
-                "User Filters", ["User Filters"], audit_result.user_filters
+                "User Filters",
+                ["User Filters Name", "User Filter Guid"],
+                audit_result.user_filters,
             ),
             self._build_name_sheets(
-                "Task Filters", ["Task Filters"], audit_result.task_filters
+                "Task Filters",
+                ["Task Filters", "Task Filter Guid"],
+                audit_result.task_filters,
             ),
-            self._build_name_sheets(
-                "Attributes", ["Attributes"], audit_result.custom_attributes
+            self._build_attribute_sheet(
+                "Attributes",
+                ["Attributes", "Attribute Guid", "Data Type"],
+                audit_result.custom_attributes,
             ),
             self._build_paused_rule_sheet(
-                "Paused Rules", ["Rule", "Paused Time"], audit_result.paused_rules
+                "Paused Rules",
+                ["Rule", "Rule Guid", "Paused Time"],
+                audit_result.paused_rules,
             ),
             self._build_assignment_filter_sheet(
                 "Assignment Filter",
@@ -52,6 +60,7 @@ class TenantCleanupAuditSheetService(SheetService):
                     "Last Name",
                     "Login",
                     "Filter Name",
+                    "Filter Guid",
                     "Filter Type",
                     "Public or Private",
                 ],
@@ -65,14 +74,34 @@ class TenantCleanupAuditSheetService(SheetService):
         self,
         title: str,
         headers: list[str],
-        records: list[TaskFilter | UserFilter | CustomAttribute],
+        records: list[TaskFilter | UserFilter],
     ):
         headers = headers
 
         row_data = [
-            [
-                record.name,
-            ]
+            [record.name, record.guid]
+            for record in sorted(
+                records,
+                key=lambda record: record.name,
+            )
+        ]
+
+        return SheetData(
+            name=title,
+            headers=headers,
+            rows=row_data,
+        )
+
+    def _build_attribute_sheet(
+        self,
+        title: str,
+        headers: list[str],
+        records: list[CustomAttribute],
+    ):
+        headers = headers
+
+        row_data = [
+            [record.name, record.guid, record.data_type]
             for record in sorted(
                 records,
                 key=lambda record: record.name,
@@ -96,6 +125,7 @@ class TenantCleanupAuditSheetService(SheetService):
         row_data = [
             [
                 record.name,
+                record.guid,
                 self.convert_time_to_str(record.paused_date),
             ]
             for record in sorted(
@@ -124,6 +154,7 @@ class TenantCleanupAuditSheetService(SheetService):
                 record.last_name,
                 record.login,
                 record.filter_name,
+                record.filter_guid,
                 record.filter_type,
                 "public" if record.is_public else "private",
             ]
