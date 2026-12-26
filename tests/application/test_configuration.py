@@ -73,13 +73,8 @@ def test_recover_corrupt_state_config_and_reload_without_alias_collisions(offlin
 
 
 @pytest.mark.parametrize("choice", [Main.BEFORE_MIGRATION, Main.AFTER_MIGRATION])
-def test_missing_settings_return_to_main_menu(offline, monkeypatch, choice, capsys):
-    (offline.config / "app/app_config.toml").write_text("")
-    monkeypatch.setattr(
-        offline.app._state_config,
-        "get_default_config",
-        lambda *a, **kw: offline.config / "absent.toml",
-    )
+def test_missing_settings_return_to_main_menu(offline, choice, capsys):
+    offline.bundled.unlink()
     offline.run(choice, Main.QUIT)
     assert "Cannot read the bundled default file" in capsys.readouterr().out
     offline.sql.assert_not_called()
@@ -162,26 +157,86 @@ def test_empty_aux_mappings_are_valid(cli, raw_provider):
     cli.print_warn.assert_not_called()
 
 
-def test_default_settings_used_without_overwriting_user_file(offline, monkeypatch):
+@pytest.mark.parametrize("contents", [None, b"", b"[broken", b"\xff"])
+def test_external_file_fallback_preserves_user_file(offline, contents):
     external = offline.config / "app/app_config.toml"
-    bundled = offline.config / "default.toml"
-    bundled.write_bytes(external.read_bytes())
-    external.write_text("[broken")
-    monkeypatch.setattr(
-        offline.app._state_config, "get_default_config", lambda *args, **kwargs: bundled
-    )
+    if contents is not None:
+        external.write_bytes(contents)
     service = offline.app._config_service
     service.load_v10_settings()
     assert [node.name for node in service.get_app_config().nodes] == ["North"]
-    assert external.read_text() == "[broken"
+    assert service.get_login_timeout() == 180
+    if contents is None:
+        assert not external.exists()
+    else:
+        assert external.read_bytes() == contents
 
 
-def test_corrupt_bundled_settings_exit_cleanly(offline, monkeypatch, capsys):
-    invalid = offline.config / "app/app_config.toml"
-    invalid.write_text("[broken")
-    monkeypatch.setattr(
-        offline.app._state_config, "get_default_config", lambda *args, **kwargs: invalid
-    )
+def test_corrupt_bundled_settings_exit_cleanly(offline, capsys):
+    offline.bundled.write_text("[broken")
     offline.run(Main.BEFORE_MIGRATION, exit_code=1)
     assert "Error:" in capsys.readouterr().out
     offline.sql.assert_not_called()
+
+
+def test_partial_overrides_keep_unmentioned_settings(offline):
+    external = offline.config / "app/app_config.toml"
+    external.write_text("""
+[v10.nodes.North]
+db_user_name = "v10_user"
+[v11.namespaces.South]
+db_user_name = "v11_user"
+""")
+    service = offline.app._config_service
+    service.load_v10_settings()
+    service.load_v11_settings()
+    settings = service.get_app_config()
+    (node,) = settings.nodes
+    (namespace,) = settings.namespaces
+    assert (node.db_user_name, node.db_server) == ("v10_user", "sql.invalid")
+    assert (namespace.db_user_name, namespace.db_server) == ("v11_user", "maria.invalid")
+    assert settings.elk_query_days == 1
+    assert service.get_login_timeout() == 180
+
+
+def test_merge_warns_for_each_invalid_path_and_keeps_valid_siblings(cli):
+    defaults = {"v10": {"nodes": {"North": {"db_server": "old", "db_user_name": ""}}}}
+    overrides = {"v10": {"nodes": {"North": {
+        "typo": "ignored", "db_server": 42, "db_user_name": "tester",
+    }}}}
+    merged = AppConfig(cli).merge_overrides(defaults, overrides)
+    assert merged["v10"]["nodes"]["North"] == {"db_server": "old", "db_user_name": "tester"}
+    assert defaults["v10"]["nodes"]["North"]["db_user_name"] == ""
+    unknown, mismatch = [call.args[0] for call in cli.print_warn.call_args_list]
+    assert "v10.nodes.North.typo" in unknown
+    assert "v10.nodes.North.db_server" in mismatch
+    assert "str" in mismatch and "int" in mismatch
+
+
+@pytest.mark.parametrize("loader", ["load_v10_settings", "load_v11_settings"])
+def test_login_timeout_reloads_from_partial_app_config(offline, loader):
+    service = offline.app._config_service
+    load = getattr(service, loader)
+    external = offline.config / "app/app_config.toml"
+    external.write_text("[app]\nlogin_timeout = 45")
+    load()
+    assert service.get_login_timeout() == 45
+    external.unlink()
+    load()
+    assert service.get_login_timeout() == 180
+
+
+@pytest.mark.parametrize("value", ['"45"', "true", "2.5", "0", "-1"])
+def test_invalid_timeout_preserves_default_and_valid_overrides(offline, value):
+    external = offline.config / "app/app_config.toml"
+    external.write_text(f"[app]\nlogin_timeout = {value}\n[v10]\nelk_query_days = 14")
+    service = offline.app._config_service
+    service.load_v10_settings()
+    assert service.get_app_config().elk_query_days == 14
+    assert service.get_login_timeout() == 180
+
+
+@pytest.mark.parametrize("config", [{}, {"app": {}}, {"app": "invalid"}])
+def test_general_settings_require_timeout_in_bundled_config(cli, config):
+    with pytest.raises(ConfigError, match="app_config.toml"):
+        AppConfig(cli).parse_app_config(config, "app_config.toml")

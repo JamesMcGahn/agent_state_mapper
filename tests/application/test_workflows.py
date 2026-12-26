@@ -448,3 +448,15 @@ def test_audit_exports_preserve_mixed_timestamps(offline):
         ("user1", formatted),
         ("user2", "2025-03-02 12:10:00"),
     ]
+
+
+def test_quit_choice_does_not_dispatch_a_workflow(offline, monkeypatch):
+    def unexpected_runner(**kwargs):
+        pytest.fail("Quit must not start a migration workflow")
+
+    monkeypatch.setattr("agent_state_mapper.app.V10_Runner", unexpected_runner)
+    monkeypatch.setattr("agent_state_mapper.app.V11_Runner", unexpected_runner)
+    offline.app.run_choice(Main.QUIT)
+    offline.sql.assert_not_called()
+    offline.maria.assert_not_called()
+    offline.http.assert_not_called()

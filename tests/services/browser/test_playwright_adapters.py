@@ -1,0 +1,171 @@
+from contextlib import nullcontext
+from unittest.mock import Mock, call
+
+import pytest
+from playwright.sync_api import Page, TimeoutError
+
+from agent_state_mapper.services.browser.adapters import PlaywrightBrowserAdapter
+
+
+@pytest.fixture
+def page():
+    return Mock(spec=Page)
+
+
+def test_navigation_and_screenshot(page):
+    browser = PlaywrightBrowserAdapter(page)
+    page.url = "https://example.invalid/Providers"
+    browser.goto(page.url)
+    page.goto.assert_called_once_with(page.url)
+    assert browser.is_current_url("providers")
+    assert not browser.is_current_url("providers", case_sensitive=True)
+    assert not browser.is_current_url("Providers", exact=True)
+    browser.reload_page()
+    browser.wait_for_page_ready(500)
+    browser.screenshot("config.png")
+    page.reload.assert_called_once()
+    page.wait_for_load_state.assert_called_once_with("domcontentloaded", timeout=500)
+    page.screenshot.assert_called_once_with(path="config.png")
+
+
+def test_capture_registers_filter_before_submit(page):
+    browser = PlaywrightBrowserAdapter(page)
+    info = Mock()
+    info.value.json.return_value = {"ok": True}
+    page.expect_response.return_value = nullcontext(info)
+
+    def submit():
+        predicate = page.expect_response.call_args.args[0]
+        candidate = Mock(url="https://example.invalid/token", status=200)
+        candidate.request.method = "GET"
+        assert not predicate(candidate)
+        candidate.request.method = "POST"
+        assert predicate(candidate)
+        candidate.status = 400
+        assert not predicate(candidate)
+        browser.fill("#user", "demo")
+        browser.click("#submit")
+
+    assert browser.capture_response_json("/token", submit, "post", 200, 500) == {
+        "ok": True
+    }
+    page.locator.return_value.fill.assert_called_once_with("demo", timeout=30000)
+    page.locator.return_value.click.assert_called_once()
+    page.wait_for_load_state.assert_called_once_with("networkidle", timeout=500)
+    with pytest.raises(ValueError, match="not supported"):
+        browser.capture_response_json("/token", submit, "INVALID")
+    page.expect_response.assert_called_once()
+
+
+@pytest.mark.parametrize("target", ["page", "frame", "list"])
+@pytest.mark.parametrize("message", ["confirm login", "unrelated", None])
+def test_dialog_is_scoped_to_one_action(page, target, message):
+    browser = PlaywrightBrowserAdapter(page)
+    frame, dialog = Mock(), Mock(message=message)
+
+    def emit(**kwargs):
+        if message:
+            page.on.call_args.args[1](dialog)
+
+    if target == "page":
+        page.locator.return_value.click.side_effect = emit
+        accepted = browser.click_and_accept_alert_if_appears("#submit", "login")
+    elif target == "frame":
+        frame.locator.return_value.click.side_effect = emit
+        accepted = browser.frame_click_and_accept_alert_if_appears(
+            frame, "#submit", "login"
+        )
+    else:
+        items = frame.locator.return_value
+        items.count.return_value = 1
+        items.nth.return_value.inner_text.return_value = " North "
+        items.nth.return_value.click.side_effect = emit
+        accepted = browser.frame_select_from_list_and_accept_alert_if_appears(
+            frame, "li", "North", "login"
+        )
+    assert accepted == (message == "confirm login")
+    assert dialog.accept.called == accepted
+    assert dialog.dismiss.called == (message == "unrelated")
+    page.remove_listener.assert_called_once_with("dialog", page.on.call_args.args[1])
+
+
+def test_click_failure_still_removes_dialog_handler(page):
+    page.locator.return_value.click.side_effect = TimeoutError("no button")
+    with pytest.raises(TimeoutError):
+        PlaywrightBrowserAdapter(page).click_and_accept_alert_if_appears("button")
+    page.remove_listener.assert_called_once_with("dialog", page.on.call_args.args[1])
+
+
+def test_exact_match_in_nested_frame_skips_partial_match(page):
+    popup = PlaywrightBrowserAdapter(page).frame_locator("main").frame_locator("popup")
+    items = popup.locator("li")
+    rows = [Mock(), Mock()]
+    rows[0].inner_text.return_value = "ACD 10"
+    rows[1].inner_text.return_value = " ACD 1 "
+    items.count.return_value = len(rows)
+    items.nth.side_effect = rows.__getitem__
+    popup.select_exact_item_from_list("li", "ACD 1")
+    rows[0].click.assert_not_called()
+    rows[1].click.assert_called_once()
+    with pytest.raises(ValueError, match="WFM"):
+        popup.select_exact_item_from_list("li", "WFM")
+    popup.click_all_items_in_list("li", 900)
+    for row in rows:
+        row.click.assert_called_with(timeout=900)
+    page.locator.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "method,state", [("exists", "attached"), ("is_visible", "visible")]
+)
+def test_visibility_checks_return_false_on_timeout(page, method, state):
+    check = getattr(PlaywrightBrowserAdapter(page), method)
+    wait = page.locator.return_value.wait_for
+    assert check("#element", 25)
+    wait.assert_called_once_with(state=state, timeout=25)
+    wait.side_effect = TimeoutError("missing")
+    assert not check("#element", 25)
+
+
+def test_loading_cycle_waits_for_disappearance_only_if_seen(page):
+    browser = PlaywrightBrowserAdapter(page)
+    wait = page.locator.return_value.wait_for
+    browser.wait_for_loading_cycle(".busy", 50, 500)
+    assert wait.call_args_list == [
+        call(state="visible", timeout=50),
+        call(state="hidden", timeout=500),
+    ]
+    wait.reset_mock()
+    wait.side_effect = TimeoutError("already loaded")
+    browser.wait_for_loading_cycle(".busy")
+    wait.assert_called_once()
+
+
+def test_text_and_attribute_handling(page):
+    browser = PlaywrightBrowserAdapter(page)
+    item = browser.locator("item")
+    item.inner_text.return_value = "  Name "
+    assert browser.has_text_content("item", "Name")
+    item.inner_text.side_effect = TimeoutError("missing")
+    assert not browser.has_text_content("item", "Name")
+    item.text_content.return_value = None
+    assert browser.text_content("item") == ""
+    item.locator.return_value.get_attribute.return_value = None
+    assert browser.get_attribute_inside_parent(item, "a", "href") == ""
+    browser.click_inside_parent(item, "button", timeout=30, no_wait_after=True)
+    item.locator.return_value.click.assert_called_once_with(
+        timeout=30, no_wait_after=True
+    )
+
+
+def test_strict_text_filter_escapes_regex_characters(page):
+    browser = PlaywrightBrowserAdapter(page)
+    browser.find_by_has_text("tr", "td", "a.b", strict_exact=True)
+    pattern = page.locator.call_args.kwargs["has_text"]
+    assert pattern.search("a.b")
+    assert not pattern.search("axb")
+    assert not pattern.search("prefix a.b")
+    parent = Mock()
+    browser.find_child_by_has_text(parent, "tr", "td", "example")
+    parent.locator.assert_called_once_with("tr")
+    page.locator.assert_called_with("td", has_text="example")

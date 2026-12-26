@@ -78,7 +78,9 @@ East,Hoold,AgentRaedy,01,true"""
     assert len(warnings) == 4
     expected = {
         "IntradiemState": ("Hoold", "Hold", "Known V11 State", (2, 3, 6)),
-        "ProviderState": ("AgentRaedy", "AgentReady", "Provider Configuration", (2, 6)),
+        "ProviderState": (
+            "AgentRaedy", "AgentReady", "Local Provider State Config File", (2, 6)
+        ),
         "AuxCode": ("Lunnch", "Lunch", "V10 Rule State", (4,)),
         "ProviderInstanceName": ("Eaast", "East", "V10 Provider", (5,)),
     }

@@ -17,19 +17,24 @@ def offline(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     config = tmp_path / "config"
     (config / "app").mkdir(parents=True)
-    (config / "app/app_config.toml").write_text("""
+    bundled = tmp_path / "bundled.toml"
+    bundled.write_text("""
+[app]
+login_timeout = 180
 [v10]
 elk_query_days = 1
 [v10.nodes.North]
 mt_db = "master_test"
 tenant_db = "tenant_test"
 db_server = "sql.invalid"
+db_user_name = ""
 elk_endpoint = "https://elk.invalid"
 elk_api_key = "test"
 [v11.namespaces.South]
 namespace_db = "namespace_test"
 tenant_db = "tenant_test"
 db_server = "maria.invalid"
+db_user_name = ""
 """)
     monkeypatch.setattr(
         BaseConfig,
@@ -52,6 +57,11 @@ db_server = "maria.invalid"
 
     monkeypatch.setattr(questionary, "print", lambda message, **kwargs: print(message))
     app = agent_state_mapper.App()
+    # Offline workflows must never install Chromium on a developer machine.
+    monkeypatch.setattr(app._playwright_installer, "pre_check", Mock())
+    monkeypatch.setattr(
+        app._app_config, "get_default_config", lambda folder, file_name: bundled
+    )
     monkeypatch.setattr(agent_state_mapper, "App", lambda: app)
     close = Mock(wraps=app._http_session.close)
     monkeypatch.setattr(app._http_session, "close", close)
@@ -79,6 +89,7 @@ db_server = "maria.invalid"
         app=app,
         run=run,
         config=config,
+        bundled=bundled,
         reports=tmp_path / "reports",
         sql=sql,
         maria=maria,
