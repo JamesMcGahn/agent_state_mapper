@@ -41,7 +41,7 @@ class BaseApi:
 
     def _handle_response(self, response: NetworkResponse):
         error_message = ""
-        if response.data is not None:
+        if isinstance(response.data, dict):
             if "error" in response.data:
                 payload_error = response.data["error"]
                 error_message = f"{payload_error}"
