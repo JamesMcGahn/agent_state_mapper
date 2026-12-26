@@ -14,4 +14,4 @@ def main() -> None:
         app.cli.print_error(f"Error: {e}")
         raise SystemExit(1) from e
     finally:
-        app._http_session.close()
+        app.shutdown()

@@ -55,6 +55,32 @@ from .workflows.v10 import (
 
 from .workflows.v11 import V11_Runner, V11TenantSelectionFlow
 from .services.file import JSONFileService
+from .services.lifecycle import (
+    StartupCoordinator,
+    EnvironmentService,
+    PlaywrightInstaller,
+)
+
+from .services.browser import BrowserSessionFactory
+from .services.auth.session import SessionRegistry
+from .services.profiles import (
+    ProfileRegistry,
+    ProfileSerializer,
+    ProfileBuilder,
+    ProfileConfig,
+    ProfileService,
+)
+from .services.intra.v10.intra_auth_service import (
+    IntraAuthService as V10AuthService,
+)
+from .services.intra.v11.intra_auth_service import (
+    IntraAuthService as V11AuthService,
+)
+from .services.intra.v11.intra_token_api import IntraTokenApi
+from .services.intra.v11.intra_token_manager import IntraTokenManager
+from .services.intra.v11.intra_token_service import IntraTokenService
+from .services.auth.browser_auth_service import BrowserAuthService
+from .enums import INTRAVERSION
 
 
 class App:
@@ -73,6 +99,9 @@ class App:
             state_config=self._state_config,
         )
 
+        self._environment_service = EnvironmentService(self.cli)
+        self._playwright_installer = PlaywrightInstaller(self.cli)
+
         self._http_session = Session()
         self._network_throttle = NetworkThrottle(self.cli)
         self._network_client = NetworkClient(self._http_session)
@@ -83,6 +112,26 @@ class App:
         self._sql_conn_manager = SQLConnectionManager(self.cli)
         self._mariadb_conn_manager = MariaDBConnectionManager(self.cli)
         # -----SERVICES-----
+        self._session_registry = SessionRegistry()
+        self._browser_session_factory = BrowserSessionFactory(
+            self.cli, session_registry=self._session_registry
+        )
+
+        # -----BROWSER PROFILES-----
+        self._profile_config = ProfileConfig(self.cli)
+        self._profile_builder = ProfileBuilder(self.cli)
+        self._profile_serializer = ProfileSerializer(self.cli)
+        self._profile_registry = ProfileRegistry(self.cli)
+
+        self._profile_service = ProfileService(
+            cli=self.cli,
+            profile_config=self._profile_config,
+            profile_registry=self._profile_registry,
+            profile_serializer=self._profile_serializer,
+            profile_builder=self._profile_builder,
+            json_file_service=self._json_file_service,
+        )
+
         # -----TENANT-------
         self._tenant_dal = TenantDAL()
         self._tenant_query_worker = TenantQueryWorker(
@@ -158,6 +207,54 @@ class App:
             self.cli, self._typo_reference_builder, self._typo_matcher
         )
 
+        self._start_up_coordinator = StartupCoordinator(
+            cli=self.cli,
+            environment_service=self._environment_service,
+            local_checks=[
+                self._profile_service,
+                self._playwright_installer,
+            ],
+        )
+
+        # -----TOKEN MANAGEMENT-----
+        self._token_api = IntraTokenApi(
+            network_client=self._network_client,
+            network_throttle=self._network_throttle,
+        )
+
+        self._token_manager = IntraTokenManager(
+            session_registry=self._session_registry,
+            token_api=self._token_api,
+        )
+
+        self._token_service = IntraTokenService(
+            token_manager=self._token_manager,
+        )
+
+        # -----AUTHENTICATION-----
+        self._v10_auth_service = V10AuthService(
+            cli=self.cli,
+            session_registry=self._session_registry,
+            profile_registry=self._profile_registry,
+            provider=INTRAVERSION.V10,
+            get_login_timeout=self._config_service.get_login_timeout,
+        )
+        self._v11_auth_service = V11AuthService(
+            cli=self.cli,
+            session_registry=self._session_registry,
+            profile_registry=self._profile_registry,
+            provider=INTRAVERSION.V11,
+            get_login_timeout=self._config_service.get_login_timeout,
+            token_manager=self._token_manager,
+            token_service=self._token_service,
+        )
+
+        self._browser_auth_service = BrowserAuthService(
+            providers={
+                INTRAVERSION.V10: self._v10_auth_service,
+                INTRAVERSION.V11: self._v11_auth_service,
+            }
+        )
         # -----v10 FLOWS-------
         self._v10_tenant_selection_flow = V10TenantSelectionFlow(
             cli=self.cli,
@@ -246,4 +343,9 @@ class App:
             return
 
     def start_up(self):
+        self._start_up_coordinator.run_app_start_checks()
         self.prompts.welcome_message()
+
+    def shutdown(self) -> None:
+        self._token_service.stop_all()
+        self._http_session.close()
