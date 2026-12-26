@@ -36,3 +36,28 @@ class JSONFileService(BaseFile):
             message = f"Unexpected error saving the file {output_path}"
             self._cli.print_error(message)
             raise
+
+    def read(self, file_path: str | Path) -> dict[str, Any] | list[Any]:
+        path = Path(file_path)
+
+        try:
+            with path.open("r", encoding="utf-8") as file:
+                data = json.load(file)
+            message = f"File Successfully loaded {path}"
+            self._cli.print_status(message)
+            return data
+
+        except json.JSONDecodeError:
+            message = f"JSON error in the file {path}"
+            self._cli.print_error(message)
+            raise
+
+        except OSError:
+            message = f"Could not read the file {path}"
+            self._cli.print_error(message)
+            raise
+
+        except Exception:
+            message = f"Unexpected error reading the file {path}"
+            self._cli.print_error(message)
+            raise
