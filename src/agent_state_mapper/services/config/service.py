@@ -38,23 +38,51 @@ class ConfigService:
     def get_state_config(self) -> StateSettings:
         return self._state_config.state_settings
 
-    def load_v10_settings(self):
-        self._load_config_helper(
-            type_name="V10 settings",
-            folder="app",
-            file_name="app_config.toml",
-            write_file=False,
-            parse_fn=self._app_config.parse_v10_config,
+    def get_login_timeout(self) -> int:
+        return self._app_config.app_settings.login_timeout
+
+    def _load_app_config(self) -> dict[str, Any]:
+        external_path = self._app_config.get_external_config_path(
+            "app", file_name="app_config.toml"
         )
+        default_path = self._app_config.get_default_config(
+            "app", file_name="app_config.toml"
+        )
+        external_config = {}
+
+        try:
+            default_config = self._toml_file_service.read(config_path=default_path)
+        except (OSError, UnicodeDecodeError) as e:
+            msg = f"Cannot read the bundled default file App config: {default_path}"
+            raise ConfigError(msg) from e
+
+        if external_path.is_file():
+            try:
+                self._cli.print_status(
+                    f"Loading app config from external file: {external_path}"
+                )
+                external_config = self._toml_file_service.read(external_path)
+
+            except (
+                ConfigError,
+                OSError,
+                TOMLDecodeError,
+                UnicodeDecodeError,
+            ):
+                self._cli.print_status(
+                    "Loading App Config app_config.toml from default."
+                )
+        config = self._app_config.merge_overrides(default_config, external_config)
+        self._app_config.parse_app_config(config, "app_config.toml")
+        return config
+
+    def load_v10_settings(self):
+        config = self._load_app_config()
+        self._app_config.parse_v10_config(config, "app_config.toml")
 
     def load_v11_settings(self):
-        self._load_config_helper(
-            type_name="V11 settings",
-            folder="app",
-            file_name="app_config.toml",
-            write_file=False,
-            parse_fn=self._app_config.parse_v11_config,
-        )
+        config = self._load_app_config()
+        self._app_config.parse_v11_config(config, "app_config.toml")
 
     def load_state_configs(self):
         self._state_config.clear_alias_set()
@@ -67,7 +95,7 @@ class ConfigService:
         )
 
     def load_state_common_config(self):
-        return self._load_config_helper(
+        return self._load_state_config_helper(
             type_name="Common",
             folder="states",
             file_name="common.toml",
@@ -79,7 +107,7 @@ class ConfigService:
         providers_files = PROVIDER_FILES
         providers = []
         for provider in providers_files:
-            provider_dc = self._load_config_helper(
+            provider_dc = self._load_state_config_helper(
                 type_name="Provider",
                 folder="states",
                 file_name=provider,
@@ -89,7 +117,7 @@ class ConfigService:
             providers.append(provider_dc)
         return providers
 
-    def _load_config_helper(
+    def _load_state_config_helper(
         self,
         type_name: str,
         folder: str,
@@ -114,7 +142,6 @@ class ConfigService:
         except (
             ConfigError,
             OSError,
-            FileNotFoundError,
             TOMLDecodeError,
             UnicodeDecodeError,
         ):
@@ -122,9 +149,7 @@ class ConfigService:
                 f"Loading {type_name} {file_name} config from default."
             )
             try:
-                raw_config = raw_config = self._toml_file_service.read(
-                    config_path=default_path
-                )
+                raw_config = self._toml_file_service.read(config_path=default_path)
             except (OSError, UnicodeDecodeError) as e:
                 msg = (
                     f"Cannot read the bundled default file {file_name}: {default_path}"
@@ -132,12 +157,12 @@ class ConfigService:
                 raise ConfigError(msg) from e
 
             data_class = parse_fn(raw_config, file_name)
-            if write_file:
-                if external_path.is_file():
-                    problem_path = external_path.with_name(f"problem_{file_name}")
-                    external_path.rename(problem_path)
-                    self._cli.print_warn(f"Renamed problem file as {problem_path.name}")
-                self._toml_file_service.copy(default_path, external_path)
+
+            if external_path.is_file():
+                problem_path = external_path.with_name(f"problem_{file_name}")
+                external_path.rename(problem_path)
+                self._cli.print_warn(f"Renamed problem file as {problem_path.name}")
+            self._toml_file_service.copy(default_path, external_path)
 
         self._cli.print_status(f"{type_name} config: {file_name} Successfully Loaded.")
         return data_class

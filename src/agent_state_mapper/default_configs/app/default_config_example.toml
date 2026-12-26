@@ -1,3 +1,5 @@
+[app]
+login_timeout = 180
 [v11.namespaces.usmt1]
 namespace_db = ""
 tenant_db = ""

@@ -12,6 +12,7 @@ from ...models.config import AppSettings
 from dataclasses import fields, replace
 from .base_config import BaseConfig
 from ...models.base import DataclassInstance
+from copy import deepcopy
 
 
 class AppConfig(BaseConfig):
@@ -27,6 +28,46 @@ class AppConfig(BaseConfig):
 
     def apply_raw_config(self, config):
         self._raw_config = config
+
+    def merge_overrides(
+        self, defaults: dict[str, Any], overrides: dict[str, Any]
+    ) -> dict[str, Any]:
+        copy_defaults = deepcopy(defaults)
+        self._apply_merge_overrides(copy_defaults, overrides, "")
+        return copy_defaults
+
+    def _apply_merge_overrides(
+        self, defaults: dict[str, Any], overrides: dict[str, Any], path: str
+    ) -> None:
+        for key, value in overrides.items():
+            current_path = f"{path}{key}"
+
+            if key not in defaults:
+                self._cli.print_warn(
+                    f"{current_path} doesnt exist in config file or the key is on the wrong level."
+                )
+                continue
+
+            if type(defaults[key]) is not type(value):
+                self._cli.print_warn(
+                    f"{current_path} type mismatch between expected: {type(defaults[key]).__name__} and given: {type(value).__name__}"
+                )
+                continue
+
+            if isinstance(value, dict):
+                self._apply_merge_overrides(defaults[key], value, f"{current_path}.")
+            else:
+                defaults[key] = value
+
+    def parse_app_config(self, config: dict[str, Any], file_name: str) -> None:
+        self._check_raise_missing_keys(config, ["app"], file_name)
+        self._check_raise_missing_keys(config["app"], ["login_timeout"], file_name)
+
+        login_timeout = config["app"]["login_timeout"]
+        if not isinstance(login_timeout, int) or login_timeout <= 0:
+            self._app_config.login_timeout = 180
+        else:
+            self._app_config.login_timeout = login_timeout
 
     def parse_v11_config(
         self, config: dict[str, Any], file_name: str
