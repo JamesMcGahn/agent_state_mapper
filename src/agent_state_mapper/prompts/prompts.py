@@ -148,13 +148,25 @@ class Prompts:
             self.cli.print_warn("Please select a valid .csv file.")
 
     def prompt_for_provider_selection(
-        self, providers: list[Provider]
+        self,
+        providers: list[Provider],
+        show_details: bool = False,
     ) -> list[Provider] | None:
         provider_list = [
-            Choice(title=provider.name, value=provider, checked=True)
+            Choice(
+                title=self._format_provider_choice(provider, show_details),
+                value=provider,
+                checked=True,
+            )
             for provider in providers
         ]
         provider_selection = self.cli.checkbox("Select Providers:", provider_list)
         if provider_selection is None:
             return None
         return provider_selection
+
+    def _format_provider_choice(self, provider: Provider, show_details: bool) -> str:
+        if not show_details:
+            return provider.name
+
+        return f"{provider.provider_category:<4} - {provider.name}"
