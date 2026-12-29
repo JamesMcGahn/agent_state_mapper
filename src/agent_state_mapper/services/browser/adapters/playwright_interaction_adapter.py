@@ -282,3 +282,11 @@ class PlaywrightInteractionAdapter:
             arg=position,
             timeout=timeout,
         )
+
+    def wait_for_text(
+        self, selector: str, expected_text: str, timeout: int = 30000
+    ) -> None:
+        expect(self.container.locator(selector)).to_have_text(
+            expected_text,
+            timeout=timeout,
+        )

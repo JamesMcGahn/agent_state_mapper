@@ -194,3 +194,33 @@ def test_close_uses_updated_profile_and_propagates_timeout(navigator, registry):
     with pytest.raises(TimeoutError, match="still open"):
         navigator.close_provider_form(browser)
     assert browser.mock_calls == [call.click("#close"), call.wait_hidden("#editor")]
+
+
+def test_verify_selected_instance_uses_profile_title_and_full_instance_name(
+    navigator, registry, provider
+):
+    profile = registry.get_profile(INTRAVERSION.V10)
+    modal = replace(
+        profile.selectors.provider_instance, provider_modal_title="#editor-title"
+    )
+    registry.set_profile(
+        replace(profile, selectors=replace(profile.selectors, provider_instance=modal))
+    )
+    browser = Mock(spec=BrowserPort)
+    instance = replace(provider, name="Production - West (2)")
+
+    navigator.verify_selected_instance(browser, instance)
+
+    browser.wait_for_text.assert_called_once_with(
+        "#editor-title", "Edit Provider Instance - Production - West (2)"
+    )
+
+
+def test_verify_selected_instance_propagates_stale_title(navigator, provider):
+    browser = Mock(spec=BrowserPort)
+    browser.wait_for_text.side_effect = AssertionError(
+        "still showing Production Backup"
+    )
+
+    with pytest.raises(AssertionError, match="Production Backup"):
+        navigator.verify_selected_instance(browser, provider)

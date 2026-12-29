@@ -246,3 +246,31 @@ def test_capture_methods_match_interaction_port(method):
     assert signature(getattr(PlaywrightInteractionAdapter, method)) == signature(
         getattr(InteractionPort, method)
     )
+
+
+def test_wait_for_text_uses_exact_playwright_expectation(interaction, monkeypatch):
+    expect = Mock()
+    monkeypatch.setattr(
+        "agent_state_mapper.services.browser.adapters.playwright_interaction_adapter.expect",
+        expect,
+    )
+    title = "Edit Provider Instance - Production"
+    interaction.wait_for_text("#title", title, timeout=750)
+
+    interaction.container.locator.assert_called_once_with("#title")
+    expect.assert_called_once_with(interaction.container.locator.return_value)
+    expect.return_value.to_have_text.assert_called_once_with(title, timeout=750)
+
+
+def test_wait_for_text_propagates_mismatch(page, monkeypatch):
+    expect = Mock()
+    monkeypatch.setattr(
+        "agent_state_mapper.services.browser.adapters.playwright_interaction_adapter.expect",
+        expect,
+    )
+    expect.return_value.to_have_text.side_effect = AssertionError("title mismatch")
+    with pytest.raises(AssertionError, match="title mismatch"):
+        PlaywrightBrowserAdapter(page).wait_for_text("#title", "Production")
+    expect.return_value.to_have_text.assert_called_once_with(
+        "Production", timeout=30000
+    )

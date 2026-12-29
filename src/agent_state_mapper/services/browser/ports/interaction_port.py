@@ -159,3 +159,10 @@ class InteractionPort(Protocol):
         position: float,
         timeout: int = 30000,
     ) -> float: ...
+
+    def wait_for_text(
+        self,
+        selector: str,
+        expected_text: str,
+        timeout: int = 30000,
+    ) -> None: ...

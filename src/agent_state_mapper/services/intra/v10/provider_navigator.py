@@ -120,3 +120,11 @@ class ProviderNavigator:
         selectors = profile.selectors.provider_instance
         browser_port.click(selectors.provider_modal_close_button)
         browser_port.wait_hidden(selectors.provider_modal_frame)
+
+    def verify_selected_instance(
+        self, browser_port: BrowserPort, provider: Provider
+    ) -> None:
+        profile = self._profile_registry.get_profile(INTRAVERSION.V10)
+        modal_title = profile.selectors.provider_instance.provider_modal_title
+        expected_title = f"Edit Provider Instance - {provider.name}"
+        browser_port.wait_for_text(modal_title, expected_title)
