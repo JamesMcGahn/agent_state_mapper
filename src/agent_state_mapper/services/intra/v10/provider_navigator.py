@@ -3,12 +3,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ....cli import CLI
-    from ...profiles import ProfileRegistry
-    from ....models.profile import ProviderSelectors
-    from ...browser.ports import BrowserPort, InteractionPort
-    from ....models.provider import Provider
     from playwright.sync_api import Locator
+
+    from ....cli import CLI
+    from ....models.profile import ProviderSelectors
+    from ....models.provider import Provider
+    from ...browser.ports import BrowserPort, InteractionPort
+    from ...profiles import ProfileRegistry
+
 
 from ....enums import INTRAVERSION, PROVIDER_CATEGORY
 
