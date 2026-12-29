@@ -106,7 +106,7 @@ class ProviderDAL:
         JOIN PROVIDER pr (nolock)
             ON p.provider_guid = pr.provider_guid
         WHERE  p.tenant_id = @tenant_id
-            AND pr.provider_parent_guid not in ('BFDB0C94-7F7E-4BF2-8573-B1280898B5EE','5988A718-41A5-4154-A7D5-AB742810234C')
+            AND pr.provider_parent_guid not in ('BFDB0C94-7F7E-4BF2-8573-B1280898B5EE','5988A718-41A5-4154-A7D5-AB742810234C','3C806A13-5CD5-4BC9-A2AF-33FA8AFA66C5')
 			AND pr.name <> 'UMA'
         ORDER BY p.ui_display_name
         """

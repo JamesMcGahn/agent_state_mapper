@@ -37,7 +37,7 @@ class ProviderService:
         try:
             self.cli.print_status(f"Querying {tenant.name} for ACDs Providers.")
             acd_providers = self.worker.acd_providers(self.db, tenant_selection)
-            self.cli.print_status(f"Receieved {len(acd_providers)} ACDs.")
+            self.cli.print_status(f"Received {len(acd_providers)} ACDs.")
 
             self.cli.print_status(f"Querying {tenant.name} for IntraCall Provider.")
             intra_call_provider = self.worker.intra_call_provider(
@@ -45,10 +45,10 @@ class ProviderService:
             )
             self.cli.print_status(f"Querying {tenant.name} for Chats Providers.")
             chat_providers = self.worker.chat_providers(self.db, tenant_selection)
-            self.cli.print_status(f"Receieved {len(chat_providers)} Chat Providers.")
+            self.cli.print_status(f"Received {len(chat_providers)} Chat Providers.")
 
             self.cli.print_status(
-                f"Receieved {"1" if intra_call_provider is not None else "0"} IntraCall Provider."
+                f"Received {"1" if intra_call_provider is not None else "0"} IntraCall Provider."
             )
 
             return ProviderResult(
@@ -83,7 +83,7 @@ class ProviderService:
             )
 
             self.cli.print_status(
-                f"Receieved {len(mapped_states)} States from IntraCall Provider."
+                f"Received {len(mapped_states)} States from IntraCall Provider."
             )
 
             return StateResult(provider=intra_call_provider, states=mapped_states)
@@ -113,7 +113,7 @@ class ProviderService:
             )
 
             self.cli.print_status(
-                f"Receieved {len(mapped_states)} States used in rules for {acd_provider.name}."
+                f"Received {len(mapped_states)} States used in rules for {acd_provider.name}."
             )
 
             return StateResult(provider=acd_provider, states=mapped_states)
@@ -141,10 +141,39 @@ class ProviderService:
             )
 
             self.cli.print_status(
-                f"Receieved {len(mapped_states)} States {acd_provider.name}."
+                f"Received {len(mapped_states)} States {acd_provider.name}."
             )
 
             return StateResult(provider=acd_provider, states=mapped_states)
+        finally:
+            self.db.disconnect()
+
+    def fetch_capture_providers(
+        self, tenant_selection: TenantSelection
+    ) -> list[Provider]:
+        tenant = tenant_selection.tenant
+        node = tenant_selection.node
+        db_settings = DBSettings(
+            server=node.db_server,
+            database=node.mt_db,
+            user_name=node.db_user_name,
+            password=node.db_password,
+        )
+        self.db.connect(db_settings)
+        try:
+            self.cli.print_status(f"Querying {tenant.name} for ACDs Providers.")
+            acd_providers = self.worker.acd_providers(self.db, tenant_selection)
+            self.cli.print_status(f"Received {len(acd_providers)} ACDs.")
+
+            self.cli.print_status(f"Querying {tenant.name} for Chats Providers.")
+            chat_providers = self.worker.chat_providers(self.db, tenant_selection)
+            self.cli.print_status(f"Received {len(chat_providers)} Chat Providers.")
+
+            self.cli.print_status(f"Querying {tenant.name} for WFM Providers.")
+            wfm_providers = self.worker.wfm_providers(self.db, tenant_selection)
+            self.cli.print_status(f"Received {len(wfm_providers)} WFMs.")
+
+            return acd_providers + chat_providers + wfm_providers
         finally:
             self.db.disconnect()
 
@@ -163,15 +192,15 @@ class ProviderService:
         try:
             self.cli.print_status(f"Querying {tenant.name} for ACDs Providers.")
             acd_providers = self.worker.acd_providers(self.db, tenant_selection)
-            self.cli.print_status(f"Receieved {len(acd_providers)} ACDs.")
+            self.cli.print_status(f"Received {len(acd_providers)} ACDs.")
 
             self.cli.print_status(f"Querying {tenant.name} for WFM Providers.")
             wfm_providers = self.worker.wfm_providers(self.db, tenant_selection)
-            self.cli.print_status(f"Receieved {len(wfm_providers)} WFMs.")
+            self.cli.print_status(f"Received {len(wfm_providers)} WFMs.")
 
             self.cli.print_status(f"Querying {tenant.name} for Intra Providers.")
             intra_providers = self.worker.intra_providers(self.db, tenant_selection)
-            self.cli.print_status(f"Receieved {len(intra_providers)} Intra Providers.")
+            self.cli.print_status(f"Received {len(intra_providers)} Intra Providers.")
 
             return ProvidersByCategory(
                 acd_providers=acd_providers,
@@ -201,7 +230,7 @@ class ProviderService:
                 self.db, tenant_selection, provider.guid
             )
             self.cli.print_status(
-                f"Receieved {len(config)} config pairs for {provider.name}."
+                f"Received {len(config)} config pairs for {provider.name}."
             )
             if provider.provider_category == PROVIDER_CATEGORY.ACD:
                 self.cli.print_status(
@@ -211,7 +240,7 @@ class ProviderService:
                     self.db, tenant_selection, provider.guid
                 )
                 self.cli.print_status(
-                    f"Receieved {len(queues)} queues for {provider.name}."
+                    f"Received {len(queues)} queues for {provider.name}."
                 )
                 config["queues"] = queues
             return config
