@@ -4,6 +4,7 @@ from .json_write_service import JSONFileService
 from .toml_file_service import TomlFileService
 from .csv_file_service import CSVFileService
 from .text_file_service import TextFileService
+from .binary_file_service import BinaryFileService
 
 __all__ = [
     "FileUtil",
@@ -12,4 +13,5 @@ __all__ = [
     "TomlFileService",
     "CSVFileService",
     "TextFileService",
+    "BinaryFileService",
 ]

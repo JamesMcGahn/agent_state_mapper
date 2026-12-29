@@ -70,8 +70,13 @@ from .services.profiles import (
     ProfileConfig,
     ProfileService,
 )
-from .services.intra.v10.intra_auth_service import (
+from .services.intra.v10 import (
     IntraAuthService as V10AuthService,
+    ProviderCaptureService as V10ProviderCaptureService,
+    ProviderConfigExtractor as V10ProviderConfigExtractor,
+    ProviderNavigator as V10ProviderNavigator,
+    ProviderScreenshotService as V10ProviderScreenshotService,
+    ProviderTriggerExtractor as V10ProviderTriggerExtractor,
 )
 from .services.intra.v11.intra_auth_service import (
     IntraAuthService as V11AuthService,
@@ -80,6 +85,7 @@ from .services.intra.v11.intra_token_api import IntraTokenApi
 from .services.intra.v11.intra_token_manager import IntraTokenManager
 from .services.intra.v11.intra_token_service import IntraTokenService
 from .services.auth.browser_auth_service import BrowserAuthService
+from .services.image import ImageStitchingService
 from .enums import INTRAVERSION
 
 
@@ -112,6 +118,7 @@ class App:
         self._text_file_service = TextFileService(self.cli)
         self._sql_conn_manager = SQLConnectionManager(self.cli)
         self._mariadb_conn_manager = MariaDBConnectionManager(self.cli)
+        self._image_stitching_service = ImageStitchingService()
         # -----SERVICES-----
         self._session_registry = SessionRegistry()
         self._browser_session_factory = BrowserSessionFactory(
@@ -255,6 +262,29 @@ class App:
                 INTRAVERSION.V10: self._v10_auth_service,
                 INTRAVERSION.V11: self._v11_auth_service,
             }
+        )
+
+        # -----PROVIDER CAPTURE-----
+        self._v10_provider_navigator = V10ProviderNavigator(
+            self.cli, self._profile_registry
+        )
+        self._v10_provider_config_extractor = V10ProviderConfigExtractor(
+            self.cli, self._profile_registry
+        )
+        self._v10_provider_trigger_extractor = V10ProviderTriggerExtractor(
+            self.cli, self._profile_registry
+        )
+        self._v10_provider_screenshot_service = V10ProviderScreenshotService(
+            self.cli, self._profile_registry, self._image_stitching_service
+        )
+
+        self._v10_provider_capture_service = V10ProviderCaptureService(
+            cli=self.cli,
+            provider_navigator=self._v10_provider_navigator,
+            config_extractor=self._v10_provider_config_extractor,
+            trigger_extractor=self._v10_provider_trigger_extractor,
+            screenshot_service=self._v10_provider_screenshot_service,
+            binary_file_service=self._binary_file_service,
         )
         # -----v10 FLOWS-------
         self._v10_tenant_selection_flow = V10TenantSelectionFlow(
