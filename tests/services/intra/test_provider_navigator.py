@@ -212,7 +212,7 @@ def test_verify_selected_instance_uses_profile_title_and_full_instance_name(
     navigator.verify_selected_instance(browser, instance)
 
     browser.wait_for_text.assert_called_once_with(
-        "#editor-title", "Edit Provider Instance - Production - West (2)"
+        "#editor-title", "Edit Provider Instance - Production - West (2)", 30_000
     )
 
 
@@ -224,3 +224,96 @@ def test_verify_selected_instance_propagates_stale_title(navigator, provider):
 
     with pytest.raises(AssertionError, match="Production Backup"):
         navigator.verify_selected_instance(browser, provider)
+
+
+def test_verify_selected_instance_forwards_custom_timeout(
+    navigator, provider, selectors
+):
+    browser = Mock(spec=BrowserPort)
+    navigator.verify_selected_instance(browser, provider, timeout=750)
+    browser.wait_for_text.assert_called_once_with(
+        selectors.provider_instance.provider_modal_title,
+        "Edit Provider Instance - Production",
+        750,
+    )
+
+
+def test_context_reuses_matching_modal_without_reselecting(
+    navigator, provider, selectors
+):
+    browser = Mock(spec=BrowserPort)
+    browser.is_visible.return_value = True
+    modal = selectors.provider_instance
+
+    frame = navigator.ensure_provider_context(browser, provider)
+
+    browser.is_visible.assert_called_once_with(
+        modal.provider_modal_frame, timeout=3_000
+    )
+    browser.frame_locator.assert_called_once_with(modal.provider_modal_frame)
+    assert frame is browser.frame_locator.return_value
+    browser.wait_for_text.assert_called_once_with(
+        modal.provider_modal_title, "Edit Provider Instance - Production", 2_000
+    )
+    browser.click_inside_parent.assert_not_called()
+    browser.frame_select_from_list_and_accept_alert_if_appears.assert_not_called()
+
+
+@pytest.mark.parametrize("modal_open", [True, False], ids=["existing", "reopened"])
+def test_context_reselects_and_verifies_using_current_frame(
+    navigator, provider, selectors, monkeypatch, modal_open
+):
+    browser = Mock(spec=BrowserPort)
+    browser.is_visible.return_value = modal_open
+    opened = Mock()
+    monkeypatch.setattr(navigator, "open_provider_form", opened)
+    browser.wait_for_text.side_effect = [AssertionError("stale title"), None]
+    expected_frame = (
+        browser.frame_locator.return_value if modal_open else opened.return_value
+    )
+    modal = selectors.provider_instance
+
+    frame = navigator.ensure_provider_context(browser, provider)
+
+    if modal_open:
+        opened.assert_not_called()
+    else:
+        opened.assert_called_once_with(browser, provider)
+    assert frame is expected_frame
+    browser.frame_select_from_list_and_accept_alert_if_appears.assert_called_once_with(
+        frame,
+        modal.provider_instance_dropdown_items,
+        provider.name,
+        check_alert_text=selectors.providers.switch_instance_alert_text,
+    )
+    assert browser.wait_for_text.call_count == 2
+    for check in browser.wait_for_text.call_args_list:
+        assert check.args[:2] == (
+            modal.provider_modal_title,
+            "Edit Provider Instance - Production",
+        )
+
+
+def test_context_does_not_return_frame_if_reselection_fails(navigator, provider):
+    browser = Mock(spec=BrowserPort)
+    browser.is_visible.return_value = True
+    browser.wait_for_text.side_effect = [
+        AssertionError("old title"),
+        AssertionError("still wrong"),
+    ]
+
+    with pytest.raises(AssertionError, match="still wrong"):
+        navigator.ensure_provider_context(browser, provider)
+
+    browser.frame_select_from_list_and_accept_alert_if_appears.assert_called_once()
+
+
+def test_context_propagates_browser_failure_without_reselecting(navigator, provider):
+    browser = Mock(spec=BrowserPort)
+    browser.is_visible.return_value = True
+    browser.wait_for_text.side_effect = TimeoutError("frame detached")
+
+    with pytest.raises(TimeoutError, match="frame detached"):
+        navigator.ensure_provider_context(browser, provider)
+
+    browser.frame_select_from_list_and_accept_alert_if_appears.assert_not_called()

@@ -11,7 +11,6 @@ if TYPE_CHECKING:
     from ...browser.ports import BrowserPort, InteractionPort
     from ...profiles import ProfileRegistry
 
-
 from ....enums import INTRAVERSION, PROVIDER_CATEGORY
 
 
@@ -124,9 +123,33 @@ class ProviderNavigator:
         browser_port.wait_hidden(selectors.provider_modal_frame)
 
     def verify_selected_instance(
-        self, browser_port: BrowserPort, provider: Provider
+        self, browser_port: BrowserPort, provider: Provider, timeout: int = 30_000
     ) -> None:
         profile = self._profile_registry.get_profile(INTRAVERSION.V10)
         modal_title = profile.selectors.provider_instance.provider_modal_title
         expected_title = f"Edit Provider Instance - {provider.name}"
-        browser_port.wait_for_text(modal_title, expected_title)
+        browser_port.wait_for_text(modal_title, expected_title, timeout)
+
+    def ensure_provider_context(
+        self, browser_port: BrowserPort, provider: Provider
+    ) -> InteractionPort:
+        profile = self._profile_registry.get_profile(INTRAVERSION.V10)
+        frame_port = browser_port.frame_locator(
+            profile.selectors.provider_instance.provider_modal_frame
+        )
+        if not self.is_provider_modal_open(browser_port):
+            frame_port = self.open_provider_form(browser_port, provider)
+        try:
+            self.verify_selected_instance(browser_port, provider, 2_000)
+        except AssertionError:
+            self.select_provider_instance(browser_port, frame_port, provider)
+            self.verify_selected_instance(browser_port, provider, 2_000)
+        return frame_port
+
+    def is_provider_modal_open(self, browser_port: BrowserPort) -> bool:
+        profile = self._profile_registry.get_profile(INTRAVERSION.V10)
+
+        return browser_port.is_visible(
+            profile.selectors.provider_instance.provider_modal_frame,
+            timeout=3_000,
+        )
