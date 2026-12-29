@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from playwright.sync_api import Locator
+    from ....models.browser import ScrollMetrics
 
 
 class InteractionPort(Protocol):
@@ -53,6 +54,12 @@ class InteractionPort(Protocol):
     ) -> bool: ...
 
     def wait_visible(
+        self,
+        selector: str,
+        timeout: int = 30000,
+    ) -> None: ...
+
+    def wait_hidden(
         self,
         selector: str,
         timeout: int = 30000,
@@ -133,3 +140,22 @@ class InteractionPort(Protocol):
     def verify_locator_not_present(
         self, locator: Locator, timeout: int = 5000
     ) -> None: ...
+
+    def screenshot_element(
+        self,
+        locator: Locator,
+        timeout: int = 30000,
+    ) -> bytes: ...
+
+    def get_scroll_metrics(
+        self,
+        locator: Locator,
+        timeout: int = 30000,
+    ) -> ScrollMetrics: ...
+
+    def scroll_to(
+        self,
+        locator: Locator,
+        position: float,
+        timeout: int = 30000,
+    ) -> float: ...

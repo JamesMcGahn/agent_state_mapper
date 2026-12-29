@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, Callable
+from typing import Protocol, Callable
 
-if TYPE_CHECKING:
-    from playwright.sync_api import FrameLocator
 
 from .interaction_port import InteractionPort
 
@@ -29,7 +27,7 @@ class BrowserPort(InteractionPort, Protocol):
 
     def frame_click_and_accept_alert_if_appears(
         self,
-        frame_locator: FrameLocator,
+        frame_port: InteractionPort,
         click_selector: str,
         check_alert_text: str | None = None,
         timeout: int = 3000,
@@ -37,7 +35,7 @@ class BrowserPort(InteractionPort, Protocol):
 
     def frame_select_from_list_and_accept_alert_if_appears(
         self,
-        frame_locator: FrameLocator,
+        frame_port: InteractionPort,
         list_selector: str,
         text_to_select: str,
         check_alert_text: str | None = None,

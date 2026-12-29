@@ -1,9 +1,11 @@
-from typing import Callable
-from playwright.sync_api import (
-    Dialog,
-    FrameLocator,
-    Page,
-)
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Callable
+
+if TYPE_CHECKING:
+    from ..ports import InteractionPort
+
+from playwright.sync_api import Dialog, Page
 
 from .playwright_interaction_adapter import PlaywrightInteractionAdapter
 
@@ -72,7 +74,7 @@ class PlaywrightBrowserAdapter(PlaywrightInteractionAdapter):
 
     def frame_select_from_list_and_accept_alert_if_appears(
         self,
-        frame_locator: FrameLocator,
+        frame_port: InteractionPort,
         list_selector: str,
         text_to_select: str,
         check_alert_text: str | None = None,
@@ -98,8 +100,7 @@ class PlaywrightBrowserAdapter(PlaywrightInteractionAdapter):
         self._page.on("dialog", handle_dialog)
 
         try:
-            adapter = PlaywrightInteractionAdapter(frame_locator)
-            adapter.select_exact_item_from_list(
+            frame_port.select_exact_item_from_list(
                 list_selector,
                 text_to_select,
             )
@@ -114,7 +115,7 @@ class PlaywrightBrowserAdapter(PlaywrightInteractionAdapter):
 
     def frame_click_and_accept_alert_if_appears(
         self,
-        frame_locator: FrameLocator,
+        frame_port: InteractionPort,
         click_selector: str,
         check_alert_text: str | None = None,
         timeout: int = 3000,
@@ -127,7 +128,7 @@ class PlaywrightBrowserAdapter(PlaywrightInteractionAdapter):
         self._page.on("dialog", handler)
 
         try:
-            frame_locator.locator(click_selector).click()
+            frame_port.click(click_selector)
             self._page.wait_for_timeout(timeout)
             return result["result"]
         finally:

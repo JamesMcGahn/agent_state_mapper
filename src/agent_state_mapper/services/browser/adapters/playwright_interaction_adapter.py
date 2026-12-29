@@ -9,6 +9,7 @@ from playwright.sync_api import (
 )
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect
+from ....models.browser import ScrollMetrics
 
 
 class PlaywrightInteractionAdapter:
@@ -94,13 +95,15 @@ class PlaywrightInteractionAdapter:
         except PlaywrightTimeoutError:
             return False
 
-    def wait_visible(
-        self,
-        selector: str,
-        timeout: int = 30000,
-    ) -> None:
+    def wait_visible(self, selector: str, timeout: int = 30000) -> None:
         self.container.locator(selector).wait_for(
             state="visible",
+            timeout=timeout,
+        )
+
+    def wait_hidden(self, selector: str, timeout: int = 30000) -> None:
+        self.container.locator(selector).wait_for(
+            state="hidden",
             timeout=timeout,
         )
 
@@ -239,3 +242,43 @@ class PlaywrightInteractionAdapter:
 
     def verify_locator_not_present(self, locator: Locator, timeout: int = 5000) -> None:
         return expect(locator).to_have_count(count=0, timeout=timeout)
+
+    def screenshot_element(self, locator: Locator, timeout: int = 30000) -> bytes:
+        return locator.screenshot(
+            type="png",
+            scale="css",
+            animations="disabled",
+            timeout=timeout,
+        )
+
+    def get_scroll_metrics(
+        self, locator: Locator, timeout: int = 30000
+    ) -> ScrollMetrics:
+        scroll_vals = locator.evaluate(
+            expression="""
+            el => ({
+                client_height: el.clientHeight,
+                scroll_height: el.scrollHeight,
+                scroll_top: el.scrollTop
+            })
+            """,
+            timeout=timeout,
+        )
+        return ScrollMetrics(**scroll_vals)
+
+    def scroll_to(
+        self, locator: Locator, position: float, timeout: int = 30000
+    ) -> float:
+        return locator.evaluate(
+            expression="""
+                (el, position) => {
+                    el.scrollTo({
+                        top: position,
+                        behavior: "instant"
+                    });
+                    return el.scrollTop;
+                }
+                """,
+            arg=position,
+            timeout=timeout,
+        )
