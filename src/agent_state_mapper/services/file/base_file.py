@@ -56,6 +56,17 @@ class BaseFile:
             / f"report_{file_name}_{timestamp_str}{file_ext}"
         )
 
+    def get_output_directory(
+        self, tenant: Tenant, captured_at: datetime, prefix: str
+    ) -> Path:
+        timestamp_str = captured_at.strftime("%Y%m%d-%H%M%S-%f")
+        return (
+            FileUtil.get_app_directory()
+            / "reports"
+            / f"{tenant.name}"
+            / f"{prefix}_{timestamp_str}"
+        )
+
     def copy(self, source: Path, destination: Path) -> Path:
         try:
             destination.parent.mkdir(parents=True, exist_ok=True)

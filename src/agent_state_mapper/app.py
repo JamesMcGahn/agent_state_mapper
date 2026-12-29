@@ -54,7 +54,7 @@ from .workflows.v10 import (
 )
 
 from .workflows.v11 import V11_Runner, V11TenantSelectionFlow
-from .services.file import JSONFileService
+from .services.file import JSONFileService, BinaryFileService
 from .services.lifecycle import (
     StartupCoordinator,
     EnvironmentService,
@@ -107,6 +107,7 @@ class App:
         self._network_client = NetworkClient(self._http_session)
         self.prompts = Prompts(self.cli)
         self._json_file_service = JSONFileService(self.cli)
+        self._binary_file_service = BinaryFileService(self.cli)
         self._csv_file_service = CSVFileService(self.cli)
         self._text_file_service = TextFileService(self.cli)
         self._sql_conn_manager = SQLConnectionManager(self.cli)
