@@ -1,10 +1,16 @@
 from contextlib import nullcontext
-from unittest.mock import Mock, call
+from inspect import signature
+from unittest.mock import Mock, call, create_autospec
 
 import pytest
-from playwright.sync_api import Page, TimeoutError
+from playwright.sync_api import Locator, Page, TimeoutError
 
-from agent_state_mapper.services.browser.adapters import PlaywrightBrowserAdapter
+from agent_state_mapper.models.browser import ScrollMetrics
+from agent_state_mapper.services.browser.adapters import (
+    PlaywrightBrowserAdapter,
+    PlaywrightInteractionAdapter,
+)
+from agent_state_mapper.services.browser.ports import InteractionPort
 
 
 @pytest.fixture
@@ -61,9 +67,10 @@ def test_capture_registers_filter_before_submit(page):
 @pytest.mark.parametrize("message", ["confirm login", "unrelated", None])
 def test_dialog_is_scoped_to_one_action(page, target, message):
     browser = PlaywrightBrowserAdapter(page)
-    frame, dialog = Mock(), Mock(message=message)
+    frame = create_autospec(InteractionPort, instance=True, spec_set=True)
+    dialog = Mock(message=message)
 
-    def emit(**kwargs):
+    def emit(*args, **kwargs):
         if message:
             page.on.call_args.args[1](dialog)
 
@@ -71,21 +78,29 @@ def test_dialog_is_scoped_to_one_action(page, target, message):
         page.locator.return_value.click.side_effect = emit
         accepted = browser.click_and_accept_alert_if_appears("#submit", "login")
     elif target == "frame":
-        frame.locator.return_value.click.side_effect = emit
+        frame.click.side_effect = emit
         accepted = browser.frame_click_and_accept_alert_if_appears(
             frame, "#submit", "login"
         )
+        frame.click.assert_called_once_with("#submit")
     else:
-        items = frame.locator.return_value
-        items.count.return_value = 1
-        items.nth.return_value.inner_text.return_value = " North "
-        items.nth.return_value.click.side_effect = emit
+        frame.select_exact_item_from_list.side_effect = emit
         accepted = browser.frame_select_from_list_and_accept_alert_if_appears(
             frame, "li", "North", "login"
         )
+        frame.select_exact_item_from_list.assert_called_once_with("li", "North")
     assert accepted == (message == "confirm login")
     assert dialog.accept.called == accepted
     assert dialog.dismiss.called == (message == "unrelated")
+    page.remove_listener.assert_called_once_with("dialog", page.on.call_args.args[1])
+
+
+def test_missing_frame_item_removes_dialog_handler(page):
+    browser = PlaywrightBrowserAdapter(page)
+    frame = create_autospec(InteractionPort, instance=True, spec_set=True)
+    frame.select_exact_item_from_list.side_effect = ValueError("missing instance")
+    with pytest.raises(ValueError, match="missing instance"):
+        browser.frame_select_from_list_and_accept_alert_if_appears(frame, "li", "North")
     page.remove_listener.assert_called_once_with("dialog", page.on.call_args.args[1])
 
 
@@ -169,3 +184,65 @@ def test_strict_text_filter_escapes_regex_characters(page):
     browser.find_child_by_has_text(parent, "tr", "td", "example")
     parent.locator.assert_called_once_with("tr")
     page.locator.assert_called_with("td", has_text="example")
+
+
+@pytest.fixture(params=["page", "frame"])
+def interaction(page, request):
+    browser = PlaywrightBrowserAdapter(page)
+    if request.param == "frame":
+        return browser.frame_locator("#provider")
+    return browser
+
+
+def test_element_screenshot_returns_png_bytes_at_css_scale(interaction):
+    locator = Mock(spec=Locator)
+    png = b"\x89PNG\r\n\x1a\n"
+    locator.screenshot.return_value = png
+
+    assert interaction.screenshot_element(locator=locator, timeout=750) == png
+    locator.screenshot.assert_called_once_with(
+        type="png", scale="css", animations="disabled", timeout=750
+    )
+
+
+def test_scroll_metrics_preserve_fractional_position(interaction):
+    locator = Mock(spec=Locator)
+    locator.evaluate.return_value = {
+        "client_height": 520,
+        "scroll_height": 1881,
+        "scroll_top": 123.5,
+    }
+
+    assert interaction.get_scroll_metrics(locator=locator) == ScrollMetrics(
+        520, 1881, 123.5
+    )
+    locator.evaluate.assert_called_once()
+    assert locator.evaluate.call_args.kwargs["timeout"] == 30000
+
+
+@pytest.mark.parametrize(
+    ("requested", "actual"),
+    [(1560, 1361), (123.5, 123.5), (0, 0)],
+    ids=["clamped-final-scroll", "restore-fractional-position", "top"],
+)
+def test_scroll_to_returns_actual_position(interaction, requested, actual):
+    locator = Mock(spec=Locator)
+    locator.evaluate.return_value = actual
+
+    assert (
+        interaction.scroll_to(locator=locator, position=requested, timeout=500)
+        == actual
+    )
+    locator.evaluate.assert_called_once()
+    kwargs = locator.evaluate.call_args.kwargs
+    assert kwargs["arg"] == requested
+    assert kwargs["timeout"] == 500
+
+
+@pytest.mark.parametrize(
+    "method", ["screenshot_element", "get_scroll_metrics", "scroll_to"]
+)
+def test_capture_methods_match_interaction_port(method):
+    assert signature(getattr(PlaywrightInteractionAdapter, method)) == signature(
+        getattr(InteractionPort, method)
+    )
