@@ -18,6 +18,7 @@ from playwright.sync_api import Error as PlaywrightError
 
 from ....enums import PROVIDERCAPTURESTEP
 from ....errors.provider_capture import ProviderCaptureError
+from ....errors.browser import BrowserClosedError
 from ....models.provider_capture import (
     ProviderCapture,
     ProviderCaptureResult,
@@ -48,7 +49,8 @@ class ProviderCaptureService:
     ) -> ProviderCaptureResult:
         provider_capture = ProviderCapture(provider)
         capture_state = ProviderCaptureState()
-
+        browser_closed = False
+        browser_recovery_required = False
         try:
             self._capture_with_retry(
                 browser_port,
@@ -67,16 +69,29 @@ class ProviderCaptureService:
                 self._capture_triggers,
                 "Triggers",
             )
+        except BrowserClosedError as e:
+            browser_closed = True
+            self._record_error(provider_capture, str(e), e)
         finally:
-            browser_recovery_required = self._close_provider_form(
-                browser_port, provider_capture
-            )
+            if not browser_closed:
+                try:
+                    self._ensure_browser_open(browser_port)
+                    browser_recovery_required = self._close_provider_form(
+                        browser_port, provider_capture
+                    )
+                except BrowserClosedError as e:
+                    browser_closed = True
+                    self._record_error(provider_capture, str(e), e)
         provider_capture.errors.extend(
             error
             for error in capture_state.pending_errors.values()
             if error not in provider_capture.errors
         )
-        return ProviderCaptureResult(provider_capture, browser_recovery_required)
+        return ProviderCaptureResult(
+            capture=provider_capture,
+            browser_recovery_required=browser_recovery_required,
+            browser_closed=browser_closed,
+        )
 
     def _capture_with_retry(
         self,
@@ -94,7 +109,7 @@ class ProviderCaptureService:
             raise ValueError("Max attempts are less than 1.")
 
         for attempt in range(1, max_attempts + 1):
-
+            self._ensure_browser_open(browser_port)
             try:
                 frame_port = self._ensure_provider_context(
                     browser_port, capture.provider
@@ -103,6 +118,7 @@ class ProviderCaptureService:
 
                 return
             except ProviderCaptureError as e:
+                self._ensure_browser_open(browser_port)
                 if e.retryable and attempt < max_attempts:
 
                     message = f"{capture.provider.name} - Retrying {step_name} - Attempt ({attempt + 1}/{max_attempts}) - {e}"
@@ -121,6 +137,7 @@ class ProviderCaptureService:
                 self._provider_navigator.close_provider_form(browser_port)
             return False
         except PlaywrightError as e:
+            self._ensure_browser_open(browser_port)
             self._record_error(
                 provider_capture,
                 "Failed to close provider form",
@@ -274,3 +291,7 @@ class ProviderCaptureService:
             self._cli.print_warn(error_msg)
 
         state.mark_failed(step, error_msg)
+
+    def _ensure_browser_open(self, browser_port: BrowserPort) -> None:
+        if browser_port.is_closed():
+            raise BrowserClosedError("Browser closed during provider capture.")

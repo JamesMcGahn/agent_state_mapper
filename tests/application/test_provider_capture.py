@@ -52,6 +52,7 @@ def test_app_captures_both_tabs_and_saves_stitched_images(offline, tmp_path):
         INTRAVERSION.V10
     ).selectors.provider_instance
     browser = Mock(spec=BrowserPort)
+    browser.is_closed.return_value = False
     browser.is_visible.return_value = True
     frame = Mock(spec=InteractionPort)
     browser.frame_locator.return_value = frame
@@ -95,6 +96,7 @@ def test_app_captures_both_tabs_and_saves_stitched_images(offline, tmp_path):
 
     result = app._v10_provider_capture_service.capture(browser, provider, directory)
 
+    assert not result.browser_closed
     assert not result.browser_recovery_required
     assert result.capture.errors == []
     assert result.capture.configuration == [ConfigurationField("Enabled", True)]

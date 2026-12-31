@@ -13,3 +13,4 @@ from dataclasses import dataclass
 class ProviderCaptureResult:
     capture: ProviderCapture
     browser_recovery_required: bool = False
+    browser_closed: bool = False

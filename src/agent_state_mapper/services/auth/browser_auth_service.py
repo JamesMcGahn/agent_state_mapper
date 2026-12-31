@@ -9,7 +9,6 @@ if TYPE_CHECKING:
     from ..browser import PlaywrightSessionManager
 from ...models.auth import AuthResult, AuthValidationResponse
 
-
 from ...enums import AUTHSTATUS, INTRAVERSION
 
 

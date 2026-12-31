@@ -15,8 +15,14 @@ from agent_state_mapper.models.provider_capture import (
 )
 from agent_state_mapper.services.browser.ports import BrowserPort
 from agent_state_mapper.services.file import BinaryFileService
-from agent_state_mapper.services.provider_capture.v10 import ProviderCaptureService
 from agent_state_mapper.services.navigation.v10 import ProviderNavigator
+from agent_state_mapper.services.provider_capture.v10 import ProviderCaptureService
+
+
+def open_browser():
+    browser = Mock(spec=BrowserPort)
+    browser.is_closed.return_value = False
+    return browser
 
 
 @pytest.fixture
@@ -68,7 +74,7 @@ def service(capture_service):
 def test_capture_verifies_before_both_tabs_and_closes_afterward(
     service, navigator, provider, tmp_path
 ):
-    browser = Mock(spec=BrowserPort)
+    browser = open_browser()
     frame = navigator.ensure_provider_context.return_value
     events = Mock()
     events.attach_mock(navigator, "nav")
@@ -108,7 +114,7 @@ def test_context_failure_skips_capture_and_records_one_error(
     navigator.ensure_provider_context.side_effect = error
     navigator.is_provider_modal_open.return_value = False
 
-    result = service.capture(Mock(spec=BrowserPort), provider, tmp_path)
+    result = service.capture(open_browser(), provider, tmp_path)
 
     assert navigator.ensure_provider_context.call_count == attempts
     service._capture_configuration.assert_not_called()
@@ -150,10 +156,11 @@ def test_capture_preserves_both_tabs_even_if_close_fails(
     if close_fails:
         navigator.close_provider_form.side_effect = TimeoutError("private details")
     directory = tmp_path / "Production"
-    browser = Mock(spec=BrowserPort)
+    browser = open_browser()
 
     result = capture_service.capture(browser, provider, directory)
 
+    assert result.browser_closed is False
     assert result.browser_recovery_required is close_fails
     capture = result.capture
     navigator.switch_to_configuration.assert_called_once_with(frame)
@@ -214,7 +221,7 @@ def test_tab_failure_keeps_partial_results_and_other_tab(
         # Block only this file, leaving the other tab writable.
         (tmp_path / f"{tab}.png").mkdir()
 
-    browser = Mock(spec=BrowserPort)
+    browser = open_browser()
     result = capture_service.capture(browser, provider, tmp_path)
 
     assert result.browser_recovery_required is False
@@ -258,7 +265,7 @@ def test_close_timeout_does_not_mask_verification_failure(
     navigator.ensure_provider_context.side_effect = AssertionError("wrong instance")
     navigator.close_provider_form.side_effect = TimeoutError("close timeout")
 
-    result = service.capture(Mock(spec=BrowserPort), provider, tmp_path)
+    result = service.capture(open_browser(), provider, tmp_path)
 
     assert result.browser_recovery_required
     assert len(result.capture.errors) == 2
@@ -301,7 +308,7 @@ def test_screenshot_retry_preserves_results_and_finalizes_only_unresolved_errors
     frames = [Mock(), Mock(), Mock()]
     navigator.ensure_provider_context.side_effect = frames
     first, retry = frames[:2] if tab == "configuration" else frames[1:]
-    result = capture_service.capture(Mock(spec=BrowserPort), provider, tmp_path)
+    result = capture_service.capture(open_browser(), provider, tmp_path)
 
     assert screenshot.call_args_list == [call(first), call(retry)]
     assert getattr(navigator, f"switch_to_{tab}").call_args_list == [
@@ -337,7 +344,7 @@ def test_extraction_timeout_retries_before_saving_once(
     target = extractor if tab == "configuration" else trigger_extractor
     target.extract.side_effect = [TimeoutError("detached"), target.extract.return_value]
 
-    result = capture_service.capture(Mock(spec=BrowserPort), provider, tmp_path)
+    result = capture_service.capture(open_browser(), provider, tmp_path)
 
     assert target.extract.call_count == 2
     assert getattr(result.capture, tab) == target.extract.return_value
@@ -360,7 +367,7 @@ def test_pending_errors_survive_other_tab_recovery_and_close_failure(
     screenshots.capture_triggers.side_effect = [TimeoutError("stale"), b"retry"]
     navigator.close_provider_form.side_effect = TimeoutError("close")
 
-    result = capture_service.capture(Mock(spec=BrowserPort), provider, tmp_path)
+    result = capture_service.capture(open_browser(), provider, tmp_path)
 
     assert result.browser_recovery_required
     assert len(result.capture.errors) == 2
@@ -397,3 +404,148 @@ def test_invalid_retry_limit_fails_before_navigation(
             max_attempts=0,
         )
     navigator.ensure_provider_context.assert_not_called()
+
+
+def assert_closed_once(result, cli):
+    assert result.browser_closed is True
+    assert result.browser_recovery_required is False
+    (error,) = result.capture.errors
+    assert "BrowserClosedError" in error
+    cli.print_error.assert_called_once_with(error)
+    cli.print_warn.assert_not_called()
+
+
+def test_already_closed_browser_skips_navigation_and_cleanup(
+    capture_service, provider, navigator, tmp_path, cli
+):
+    browser = open_browser()
+    browser.is_closed.return_value = True
+
+    result = capture_service.capture(browser, provider, tmp_path)
+
+    assert_closed_once(result, cli)
+    assert navigator.mock_calls == []
+    assert result.capture.screenshots == []
+
+
+@pytest.mark.usefixtures("both_tabs")
+@pytest.mark.parametrize("tab", ["configuration", "triggers"])
+def test_closure_during_screenshot_stops_retries_and_keeps_extracted_data(
+    capture_service,
+    provider,
+    navigator,
+    extractor,
+    trigger_extractor,
+    screenshots,
+    tmp_path,
+    cli,
+    tab,
+):
+    browser = open_browser()
+
+    def close_page(frame):
+        browser.is_closed.return_value = True
+        raise TimeoutError("page closed")
+
+    screenshot = getattr(screenshots, f"capture_{tab}")
+    screenshot.side_effect = close_page
+
+    result = capture_service.capture(browser, provider, tmp_path)
+
+    assert_closed_once(result, cli)
+    screenshot.assert_called_once()
+    navigator.is_provider_modal_open.assert_not_called()
+    navigator.close_provider_form.assert_not_called()
+    assert result.capture.configuration == extractor.extract.return_value
+    if tab == "configuration":
+        navigator.switch_to_triggers.assert_not_called()
+        trigger_extractor.extract.assert_not_called()
+        assert result.capture.screenshots == []
+    else:
+        assert result.capture.triggers == trigger_extractor.extract.return_value
+        assert result.capture.screenshots == [tmp_path / "configuration.png"]
+        assert result.capture.screenshots[0].read_bytes() == b"configuration bytes"
+
+
+@pytest.mark.usefixtures("both_tabs")
+@pytest.mark.parametrize("tab", ["configuration", "triggers"])
+def test_closure_after_screenshot_skips_next_browser_action(
+    capture_service, provider, navigator, screenshots, tmp_path, cli, tab
+):
+    browser = open_browser()
+
+    def finish_screenshot(frame):
+        browser.is_closed.return_value = True
+        return b"completed screenshot"
+
+    getattr(screenshots, f"capture_{tab}").side_effect = finish_screenshot
+
+    result = capture_service.capture(browser, provider, tmp_path)
+
+    assert_closed_once(result, cli)
+    if tab == "configuration":
+        navigator.switch_to_triggers.assert_not_called()
+        navigator.ensure_provider_context.assert_called_once()
+    navigator.is_provider_modal_open.assert_not_called()
+    navigator.close_provider_form.assert_not_called()
+    assert result.capture.screenshots[-1] == tmp_path / f"{tab}.png"
+    assert result.capture.screenshots[-1].read_bytes() == b"completed screenshot"
+
+
+@pytest.mark.usefixtures("both_tabs")
+@pytest.mark.parametrize("operation", ["is_provider_modal_open", "close_provider_form"])
+def test_closure_during_cleanup_keeps_both_tabs_without_requesting_recovery(
+    capture_service,
+    provider,
+    navigator,
+    extractor,
+    trigger_extractor,
+    tmp_path,
+    cli,
+    operation,
+):
+    browser = open_browser()
+
+    def close_page(port):
+        port.is_closed.return_value = True
+        raise TimeoutError("page closed")
+
+    getattr(navigator, operation).side_effect = close_page
+
+    result = capture_service.capture(browser, provider, tmp_path)
+
+    assert_closed_once(result, cli)
+    getattr(navigator, operation).assert_called_once_with(browser)
+    if operation == "is_provider_modal_open":
+        navigator.close_provider_form.assert_not_called()
+    assert result.capture.configuration == extractor.extract.return_value
+    assert result.capture.triggers == trigger_extractor.extract.return_value
+    assert [p.read_bytes() for p in result.capture.screenshots] == [
+        b"configuration bytes",
+        b"trigger bytes",
+    ]
+
+
+@pytest.mark.usefixtures("both_tabs")
+def test_browser_closure_preserves_pending_extraction_error(
+    capture_service, provider, navigator, extractor, screenshots, tmp_path, cli
+):
+    browser = open_browser()
+    extractor.extract.side_effect = ValueError("invalid field")
+
+    def close_page(frame):
+        browser.is_closed.return_value = True
+        raise TimeoutError("page closed")
+
+    screenshots.capture_triggers.side_effect = close_page
+
+    result = capture_service.capture(browser, provider, tmp_path)
+
+    assert result.browser_closed is True
+    assert result.browser_recovery_required is False
+    assert result.capture.screenshots == [tmp_path / "configuration.png"]
+    assert len(result.capture.errors) == 2
+    assert any("extract Configuration" in error for error in result.capture.errors)
+    assert any("BrowserClosedError" in error for error in result.capture.errors)
+    cli.print_error.assert_called_once()
+    navigator.is_provider_modal_open.assert_not_called()
