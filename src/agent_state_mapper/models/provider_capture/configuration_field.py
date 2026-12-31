@@ -5,4 +5,3 @@ from dataclasses import dataclass
 class ConfigurationField:
     name: str
     value: str | bool | list[str] | None
-    db_key: str | None = None
