@@ -49,7 +49,6 @@ from .workflows.v10 import (
     TenantACDMappingFlow,
     TenantIDEAuditFlow,
     TenantCleanUpAuditFlow,
-    TenantProvidersConfig,
     ValidateCSVStateMappingFlow,
 )
 
@@ -314,12 +313,6 @@ class App:
             get_app_config=self._config_service.get_app_config,
         )
 
-        self._tenant_providers_config_flow = TenantProvidersConfig(
-            cli=self.cli,
-            provider_service=self._provider_service,
-            json_service=self._json_file_service,
-        )
-
         self._validate_csv_state_mapping_flow = ValidateCSVStateMappingFlow(
             cli=self.cli,
             prompts=self.prompts,
@@ -360,7 +353,6 @@ class App:
                 tenant_cua_flow=self._tenant_cua_flow,
                 tenant_idea_flow=self._tenant_idea_flow,
                 tenant_state_map_flow=self._tenant_state_mapping_flow,
-                tenant_providers_config_flow=self._tenant_providers_config_flow,
                 validate_csv_state_mapping_flow=self._validate_csv_state_mapping_flow,
             ).run()
         elif choice == MAIN_RUN_MENU.AFTER_MIGRATION:
