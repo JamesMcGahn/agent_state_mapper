@@ -6,7 +6,7 @@ if TYPE_CHECKING:
     from .tenant import Tenant
     from ...enums import INTRAVERSION
     from datetime import datetime
-    from ..provider_capture.provider_capture import ProviderCapture
+    from ..provider_capture import ProviderCapture
 
 from dataclasses import dataclass, field
 
