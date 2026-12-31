@@ -1,4 +1,3 @@
-from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, call
 
@@ -12,7 +11,7 @@ from agent_state_mapper.models.provider_capture import (
     ProviderCaptureResult,
 )
 from agent_state_mapper.models.tenant import Tenant
-from agent_state_mapper.services.file import BinaryFileService, FileUtil
+from agent_state_mapper.services.file import BinaryFileService
 from agent_state_mapper.services.provider_capture.v10 import ProviderCaptureService
 from agent_state_mapper.workflows.v10.provider_capture_flow import ProviderCaptureFlow
 
@@ -23,9 +22,8 @@ from agent_state_mapper.workflows.v10.provider_capture_flow import ProviderCaptu
     ids=["both-providers", "recovered", "recovery-failed", "last-close-error"],
 )
 def test_capture_selected_providers_in_one_session(
-    cli, tmp_path, monkeypatch, failed_index, recovery_fails
+    cli, tmp_path, failed_index, recovery_fails
 ):
-    monkeypatch.setattr(FileUtil, "get_app_directory", lambda: tmp_path)
     tenant = Tenant(1, "North/West")
     acd = Provider("East:01", "", "", PROVIDER_CATEGORY.ACD, "Phone")
     wfm = Provider("NUL.txt", "", "", PROVIDER_CATEGORY.WFM, "Workforce")
@@ -60,11 +58,11 @@ def test_capture_selected_providers_in_one_session(
     triggers.extract.side_effect = [[], []]
     service = ProviderCaptureService(cli, navigator, config, triggers, images, files)
     flow = ProviderCaptureFlow(
-        cli, prompts, environment, factory, auth, navigator, service, files
+        cli, prompts, environment, factory, auth, navigator, service
     )
 
-    captured_at = datetime(2026, 1, 2, 3, 4, 5, 123456)
-    result = flow.execute(tenant, [wfm, acd], captured_at=captured_at)
+    output_dir = tmp_path / "custom tenant run"
+    result = flow.execute(tenant, [wfm, acd], output_dir=output_dir)
 
     prompts.prompt_user_username_password.assert_called_once_with(
         tenant, INTRAVERSION.V10
@@ -90,13 +88,7 @@ def test_capture_selected_providers_in_one_session(
     assert navigator.close_provider_form.call_args_list == [call(browser)] * len(
         expected
     )
-    root = (
-        tmp_path
-        / "reports"
-        / "North_West"
-        / "provider_capture_20260102-030405-123456"
-        / "screenshots"
-    )
+    root = output_dir / "screenshots"
     folders = [root / "ACD" / "East_01", root / "WFM" / "_NUL.txt"]
     assert len(list(tmp_path.rglob("*.png"))) == 2 * len(expected)
     for index, capture in enumerate(result):
@@ -116,7 +108,7 @@ def test_capture_selected_providers_in_one_session(
 @pytest.fixture
 def setup_flow(cli, providers, tmp_path):
     tenant = Tenant(42, "Demo")
-    prompts, environment, auth, navigator, service, files = (Mock() for _ in range(6))
+    prompts, environment, auth, navigator, service = (Mock() for _ in range(5))
     prompts.prompt_for_provider_selection.return_value = providers
     credentials = prompts.prompt_user_username_password.return_value
     credentials.tenant = tenant.name
@@ -127,12 +119,12 @@ def setup_flow(cli, providers, tmp_path):
     browser = manager.__enter__.return_value.browser_adapter
     browser.is_closed.return_value = False
     auth.ensure_auth.return_value.success = True
-    files.get_output_directory.return_value = tmp_path
+    output_dir = tmp_path / "selected-run"
     flow = ProviderCaptureFlow(
-        cli, prompts, environment, factory, auth, navigator, service, files
+        cli, prompts, environment, factory, auth, navigator, service
     )
     return SimpleNamespace(
-        execute=lambda: flow.execute(tenant, providers, captured_at=None),
+        execute=lambda: flow.execute(tenant, providers, output_dir=output_dir),
         prompts=prompts,
         environment=environment,
         factory=factory,
@@ -141,7 +133,7 @@ def setup_flow(cli, providers, tmp_path):
         auth=auth,
         navigator=navigator,
         service=service,
-        files=files,
+        output_dir=output_dir,
     )
 
 
@@ -193,7 +185,7 @@ def test_closure_during_initialization_warns_once_and_exits_session(
     assert ctx.navigator.navigate_to_providers.called == phase.startswith("navigation")
     cli.print_warn.assert_called_once()
     cli.print_error.assert_not_called()
-    ctx.files.get_output_directory.assert_not_called()
+    assert not ctx.output_dir.exists()
     ctx.service.capture.assert_not_called()
     ctx.manager.__exit__.assert_called_once()
 
@@ -248,7 +240,7 @@ def test_closure_stops_before_next_provider_and_keeps_first(
     ctx.manager.__exit__.assert_called_once()
 
 
-def test_missing_timestamp_generates_one_for_the_run(setup_flow, providers):
+def test_all_providers_use_the_supplied_run_directory(setup_flow, providers):
     ctx = setup_flow
     ctx.service.capture.side_effect = [
         ProviderCaptureResult(ProviderCapture(provider)) for provider in providers
@@ -257,7 +249,9 @@ def test_missing_timestamp_generates_one_for_the_run(setup_flow, providers):
     result = ctx.execute()
 
     assert [capture.provider for capture in result] == providers
-    ctx.files.get_output_directory.assert_called_once()
-    assert isinstance(
-        ctx.files.get_output_directory.call_args.kwargs["captured_at"], datetime
-    )
+    root = ctx.output_dir / "screenshots"
+    assert ctx.service.capture.call_args_list == [
+        call(ctx.browser, providers[0], root / "ACD" / "East"),
+        call(ctx.browser, providers[1], root / "ACD" / "West"),
+        call(ctx.browser, providers[2], root / "CHAT" / "Chat"),
+    ]

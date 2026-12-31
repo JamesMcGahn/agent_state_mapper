@@ -11,7 +11,6 @@ if TYPE_CHECKING:
     from ...services.auth import BrowserAuthService
     from ...services.navigation.v10 import ProviderNavigator
     from ...services.provider_capture.v10 import ProviderCaptureService
-    from ...services.file import BinaryFileService
     from ...models.tenant import Tenant
     from ...models.provider import Provider
     from ...models.auth import IntraLogin
@@ -20,7 +19,6 @@ if TYPE_CHECKING:
 from playwright.sync_api import Error as PlaywrightError
 
 from pathlib import Path
-from datetime import datetime
 
 from ...models.provider_capture import ProviderCapture
 from ...enums import INTRAVERSION
@@ -38,7 +36,6 @@ class ProviderCaptureFlow:
         browser_auth_service: BrowserAuthService,
         provider_navigator: ProviderNavigator,
         provider_capture_service: ProviderCaptureService,
-        binary_file_service: BinaryFileService,
     ):
         self._cli = cli
         self._prompts = prompts
@@ -47,13 +44,10 @@ class ProviderCaptureFlow:
         self._browser_auth_service = browser_auth_service
         self._provider_navigator = provider_navigator
         self._provider_capture_service = provider_capture_service
-        self._binary_file_service = binary_file_service
 
     def execute(
-        self, tenant: Tenant, providers: list[Provider], captured_at: datetime | None
+        self, tenant: Tenant, providers: list[Provider], output_dir: Path
     ) -> list[ProviderCapture] | None:
-        if captured_at is None:
-            captured_at = datetime.now()
 
         if not self._environment_service.is_local_session():
             environment = self._environment_service.get_environment()
@@ -87,12 +81,6 @@ class ProviderCaptureFlow:
             browser_port = session.browser_adapter
             if not self._initialize_browser(credentials, browser_port, session_manager):
                 return
-
-            output_dir = self._binary_file_service.get_output_directory(
-                tenant=tenant,
-                captured_at=captured_at,
-                prefix="provider_capture",
-            )
 
             return self._capture_providers(
                 tenant.name,
