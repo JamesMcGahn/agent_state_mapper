@@ -10,9 +10,7 @@ from agent_state_mapper.models.browser import ScrollMetrics
 from agent_state_mapper.models.image import ImageSegment
 from agent_state_mapper.services.browser.ports import InteractionPort
 from agent_state_mapper.services.image import ImageStitchingService
-from agent_state_mapper.services.intra.v10.provider_screenshot_service import (
-    ProviderScreenshotService,
-)
+from agent_state_mapper.services.provider_capture.v10 import ProviderScreenshotService
 from agent_state_mapper.services.profiles import ProfileRegistry
 
 

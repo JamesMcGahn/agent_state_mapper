@@ -7,9 +7,7 @@ from playwright.sync_api import Locator
 from agent_state_mapper.enums import INTRAVERSION
 from agent_state_mapper.models.provider_capture import TriggerCapture
 from agent_state_mapper.services.browser.ports import InteractionPort
-from agent_state_mapper.services.intra.v10.provider_trigger_extractor import (
-    ProviderTriggerExtractor,
-)
+from agent_state_mapper.services.provider_capture.v10 import ProviderTriggerExtractor
 from agent_state_mapper.services.profiles import ProfileRegistry
 
 
