@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:
-    from ...auth.session.session_registry import SessionRegistry
+    from ..session.session_registry import SessionRegistry
     from ....enums import INTRAVERSION
     from ....cli import CLI
     from ...browser.ports import BrowserPort
@@ -18,7 +18,7 @@ from playwright.sync_api import (
     TimeoutError as PlaywrightTimeoutError,
 )
 
-from ...auth.base_auth_service import BaseAuthService
+from ..base_auth_service import BaseAuthService
 from ....enums import AUTHSTATUS
 from ....models.auth import AuthResult, AuthValidationResponse
 

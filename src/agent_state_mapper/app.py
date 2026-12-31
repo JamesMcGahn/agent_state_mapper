@@ -69,7 +69,7 @@ from .services.profiles import (
     ProfileConfig,
     ProfileService,
 )
-from .services.intra.v10 import IntraAuthService as V10AuthService
+from .services.auth.v10 import IntraAuthService as V10AuthService
 from .services.navigation.v10 import ProviderNavigator as V10ProviderNavigator
 from .services.provider_capture.v10 import (
     ProviderCaptureService as V10ProviderCaptureService,
@@ -77,12 +77,10 @@ from .services.provider_capture.v10 import (
     ProviderScreenshotService as V10ProviderScreenshotService,
     ProviderTriggerExtractor as V10ProviderTriggerExtractor,
 )
-from .services.intra.v11.intra_auth_service import (
+from .services.auth.v11.intra_auth_service import (
     IntraAuthService as V11AuthService,
 )
-from .services.intra.v11.intra_token_api import IntraTokenApi
-from .services.intra.v11.intra_token_manager import IntraTokenManager
-from .services.intra.v11.intra_token_service import IntraTokenService
+from .services.auth.v11 import IntraTokenApi, IntraTokenManager, IntraTokenService
 from .services.auth.browser_auth_service import BrowserAuthService
 from .services.image import ImageStitchingService
 from .services.provider_capture import (

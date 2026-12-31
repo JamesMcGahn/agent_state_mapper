@@ -1,6 +1,6 @@
 from ....enums import INTRAVERSION
 
-from ....services.auth.session.base_provider_session import BaseProviderSession
+from ..session.base_provider_session import BaseProviderSession
 
 
 class IntraProviderSession(BaseProviderSession):

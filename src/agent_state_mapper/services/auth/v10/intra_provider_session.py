@@ -1,6 +1,7 @@
 from ....enums import INTRAVERSION
 
-from ....services.auth.session.base_provider_session import BaseProviderSession
+# Import needs to be direct import to avoid circular import
+from ..session.base_provider_session import BaseProviderSession
 
 
 class IntraProviderSession(BaseProviderSession):

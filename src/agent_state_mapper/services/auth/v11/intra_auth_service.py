@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:
     from ....cli import CLI
-    from ...auth.session import SessionRegistry
+    from ..session import SessionRegistry
     from ...browser.ports import BrowserPort
     from ....models.auth import IntraLogin
     from ...profiles import ProfileRegistry
@@ -17,7 +17,7 @@ from playwright.sync_api import Error as PlaywrightError, TimeoutError
 from ....models.auth import AuthValidationResponse, AuthResult
 from ....enums import AUTHSTATUS, INTRAVERSION
 
-from ...auth.base_auth_service import BaseAuthService
+from ..base_auth_service import BaseAuthService
 
 
 class IntraAuthService(BaseAuthService):

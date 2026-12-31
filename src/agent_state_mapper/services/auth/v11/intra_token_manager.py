@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from ...auth.session import BaseProviderSession, SessionRegistry
+    from ..session import BaseProviderSession, SessionRegistry
     from .intra_token_api import IntraTokenApi
 
 from ....models.auth import TokenData, AuthResult

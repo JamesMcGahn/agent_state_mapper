@@ -9,9 +9,11 @@ import requests
 from agent_state_mapper.enums import AUTHSTATUS as Status
 from agent_state_mapper.models.auth import TokenData
 from agent_state_mapper.services.auth.session import SessionRegistry
-from agent_state_mapper.services.intra.v11 import intra_token_manager
-from agent_state_mapper.services.intra.v11.intra_token_api import IntraTokenApi
-from agent_state_mapper.services.intra.v11.intra_token_service import IntraTokenService
+from agent_state_mapper.services.auth.v11 import (
+    IntraTokenApi,
+    IntraTokenService,
+    intra_token_manager,
+)
 from agent_state_mapper.services.network import NetworkClient
 
 OLD = TokenData("demo", "old-refresh", "old-access", 1000, 1900)

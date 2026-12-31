@@ -2,8 +2,8 @@ from __future__ import annotations
 
 
 from .base_provider_session import BaseProviderSession
-from ...intra.v10.intra_provider_session import IntraProviderSession as IntraV10
-from ...intra.v11.intra_provider_session import IntraProviderSession as IntraV11
+from ..v10 import IntraProviderSession as IntraV10
+from ..v11 import IntraProviderSession as IntraV11
 from ....enums import INTRAVERSION
 
 from threading import RLock
