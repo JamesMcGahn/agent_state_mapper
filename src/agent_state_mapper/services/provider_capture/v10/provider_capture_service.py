@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from ...browser.ports import BrowserPort, InteractionPort
     from ...file import BinaryFileService
     from .provider_config_extractor import ProviderConfigExtractor
-    from ...intra.v10.provider_navigator import ProviderNavigator
+    from ...navigation.v10 import ProviderNavigator
     from .provider_screenshot_service import ProviderScreenshotService
     from .provider_trigger_extractor import ProviderTriggerExtractor
 

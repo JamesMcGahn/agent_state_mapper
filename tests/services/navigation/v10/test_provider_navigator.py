@@ -8,7 +8,7 @@ from agent_state_mapper.enums import INTRAVERSION, PROVIDER_CATEGORY
 from agent_state_mapper.models.provider import Provider
 from agent_state_mapper.services.browser.adapters import PlaywrightBrowserAdapter
 from agent_state_mapper.services.browser.ports import BrowserPort
-from agent_state_mapper.services.intra.v10.provider_navigator import ProviderNavigator
+from agent_state_mapper.services.navigation.v10 import ProviderNavigator
 from agent_state_mapper.services.profiles import ProfileRegistry
 
 

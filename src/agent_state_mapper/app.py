@@ -69,11 +69,11 @@ from .services.profiles import (
     ProfileConfig,
     ProfileService,
 )
-from .services.intra.v10 import (
-    IntraAuthService as V10AuthService,
+from .services.intra.v10 import IntraAuthService as V10AuthService
+from .services.navigation.v10 import ProviderNavigator as V10ProviderNavigator
+from .services.provider_capture.v10 import (
     ProviderCaptureService as V10ProviderCaptureService,
     ProviderConfigExtractor as V10ProviderConfigExtractor,
-    ProviderNavigator as V10ProviderNavigator,
     ProviderScreenshotService as V10ProviderScreenshotService,
     ProviderTriggerExtractor as V10ProviderTriggerExtractor,
 )
@@ -85,6 +85,13 @@ from .services.intra.v11.intra_token_manager import IntraTokenManager
 from .services.intra.v11.intra_token_service import IntraTokenService
 from .services.auth.browser_auth_service import BrowserAuthService
 from .services.image import ImageStitchingService
+from .services.provider_capture import (
+    ProviderCaptureReportBuilder,
+    ProviderConfigurationMerger,
+)
+from .services.tenant_capture import TenantCaptureReportBuilder
+
+
 from .enums import INTRAVERSION
 
 
@@ -284,6 +291,13 @@ class App:
             trigger_extractor=self._v10_provider_trigger_extractor,
             screenshot_service=self._v10_provider_screenshot_service,
             binary_file_service=self._binary_file_service,
+        )
+        self._provider_config_merger = ProviderConfigurationMerger()
+        self._provider_capture_report_builder = ProviderCaptureReportBuilder(
+            self._provider_service, self._provider_config_merger
+        )
+        self._tenant_capture_report_builder = TenantCaptureReportBuilder(
+            self._provider_capture_report_builder
         )
         # -----v10 FLOWS-------
         self._v10_tenant_selection_flow = V10TenantSelectionFlow(
