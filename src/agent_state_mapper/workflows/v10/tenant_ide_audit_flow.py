@@ -6,7 +6,7 @@ if TYPE_CHECKING:
     from ...cli import CLI
     from ...services.ide_audit import TenantIDEAuditService, TenantIDEAuditSheetService
 
-from ...models.intra import TenantSelection
+from ...models.tenant import TenantSelection
 
 
 class TenantIDEAuditFlow:

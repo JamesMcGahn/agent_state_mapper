@@ -5,11 +5,12 @@ from questionary import Choice
 from ..__version__ import __version__
 from ..cli import CLI
 from ..enums.menus import MAIN_RUN_MENU, V10_RUN_MENU, V11_RUN_MENU
-from ..models.intra import NameSpace, Node, Tenant
+from ..models.intra import NameSpace, Node
 from ..models.auth import IntraLogin
 from ..models.provider import Provider
 from pathlib import Path
 from ..enums import INTRAVERSION
+from ..models.tenant import Tenant
 
 
 class Prompts:

@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from ...db import DBConnect
     from ...cli import CLI
 
-from ...models.intra import Tenant
+from ...models.tenant import Tenant
 from ...errors import TenantSelectionError
 
 

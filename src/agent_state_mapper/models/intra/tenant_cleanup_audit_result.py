@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from .tenant import Tenant
+from ..tenant.tenant import Tenant
 from .user_filter import UserFilter
 from .task_filter import TaskFilter
 from .custom_attribute import CustomAttribute

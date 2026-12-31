@@ -9,7 +9,8 @@ if TYPE_CHECKING:
     from ...services.config import ConfigService
     from ...services.tenant import TenantService
 
-from ...models.intra import TenantSelectionV11, NameSpace
+from ...models.intra import NameSpace
+from ...models.tenant import TenantSelectionV11
 from ...errors import TenantSelectionError
 from dataclasses import replace
 

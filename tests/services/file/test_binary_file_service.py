@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-from agent_state_mapper.models.intra import Tenant
+from agent_state_mapper.models.tenant import Tenant
 from agent_state_mapper.services.file import BinaryFileService, FileUtil
 
 
@@ -90,3 +90,19 @@ def test_suppressing_errors_keeps_success_message(cli, tmp_path):
     assert saved.read_bytes() == b"image"
     cli.print_status.assert_called_once()
     cli.print_error.assert_not_called()
+
+
+def test_generated_paths_share_sanitized_tenant_folder(cli, tmp_path, monkeypatch):
+    monkeypatch.setattr(FileUtil, "get_app_directory", lambda: tmp_path)
+    service = BinaryFileService(cli)
+    tenant = Tenant(1, "North/West:1")
+    folder = tmp_path / "reports" / "North_West_1"
+
+    assert service.get_output_path(tenant=tenant, file_name="summary").parent == folder
+    assert (
+        service.get_output_directory(
+            tenant, datetime(2025, 3, 4), "provider_capture"
+        ).parent
+        == folder
+    )
+    assert tenant.name == "North/West:1"

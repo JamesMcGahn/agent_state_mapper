@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from .node import Node
+from ..intra.node import Node
 from .tenant import Tenant
 
 

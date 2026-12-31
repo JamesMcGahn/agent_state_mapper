@@ -8,13 +8,13 @@ if TYPE_CHECKING:
     from ...cli import CLI
 
 from ...models.intra import (
-    Tenant,
     UserFilter,
     TaskFilter,
     CustomAttribute,
     PausedRule,
     AssignmentFilter,
 )
+from ...models.tenant import Tenant
 
 
 class TenantCleanupAuditQueryWorker:

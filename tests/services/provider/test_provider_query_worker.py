@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from agent_state_mapper.models.intra import Tenant, TenantSelection
+from agent_state_mapper.models.tenant import Tenant, TenantSelection
 from agent_state_mapper.models.provider import (
     ProviderConfigFieldMapping,
     ProviderConfigurationField,

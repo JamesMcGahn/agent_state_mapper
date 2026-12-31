@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from ...models.config import AppSettings
     from ...prompts import Prompts
 
-from ...models.intra import TenantSelection
+from ...models.tenant import TenantSelection
 
 from ...services.provider import ProviderService
 from ...services.elk import ELKService

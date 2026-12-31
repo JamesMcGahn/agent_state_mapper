@@ -4,7 +4,7 @@ import pytest
 
 from agent_state_mapper.enums.menus import MAIN_RUN_MENU as Main
 from agent_state_mapper.errors import TenantSelectionError
-from agent_state_mapper.models.intra import Tenant
+from agent_state_mapper.models.tenant import Tenant
 from agent_state_mapper.prompts import Prompts
 
 
@@ -15,7 +15,11 @@ def selection(offline, request):
         app._config_service.load_v10_settings()
         return app._v10_tenant_selection_flow, "prompt_user_for_node_selection", "North"
     app._config_service.load_v11_settings()
-    return app._v11_tenant_selection_flow, "prompt_user_for_namespace_selection", "South"
+    return (
+        app._v11_tenant_selection_flow,
+        "prompt_user_for_namespace_selection",
+        "South",
+    )
 
 
 def test_missing_source_stops_before_connection(offline, selection, monkeypatch):
@@ -49,7 +53,9 @@ def test_cancel_credentials_closes_session_without_connecting(
     offline.maria.assert_not_called()
 
 
-def test_unknown_source_cannot_select_a_different_database(offline, selection, monkeypatch):
+def test_unknown_source_cannot_select_a_different_database(
+    offline, selection, monkeypatch
+):
     flow, _, _ = selection
     monkeypatch.setattr(offline.app.cli, "select", Mock(return_value="Unknown"))
     with pytest.raises(RuntimeError, match="not found: Unknown"):
@@ -66,7 +72,9 @@ def test_tenant_choices_sort_by_name_but_resolve_by_id(cli):
     assert [(c.title, c.value) for c in choices] == [("East", 31), ("West", 12)]
 
 
-@pytest.mark.parametrize("answer, error", [(None, KeyboardInterrupt), (999, RuntimeError)])
+@pytest.mark.parametrize(
+    "answer, error", [(None, KeyboardInterrupt), (999, RuntimeError)]
+)
 def test_cancelled_or_unknown_tenant(cli, answer, error):
     cli.select.return_value = answer
     with pytest.raises(error):

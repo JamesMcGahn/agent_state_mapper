@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .api import ELKAPI
     from ...cli import CLI
-    from ...models.intra import TenantSelection, Provider
+    from ...models.provider import Provider
+    from ...models.tenant import TenantSelection
 
 from ...models.elk import StatesResult
 

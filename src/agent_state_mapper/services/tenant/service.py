@@ -5,12 +5,12 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .dal import TenantDAL
     from ...db import DBConnect
-    from ...models.intra import Tenant
     from .query_worker import TenantQueryWorker
     from ...cli import CLI
 
-from ...models.intra import Tenant, Node
+from ...models.intra import Node
 from ...models.db import DBSettings
+from ...models.tenant import Tenant
 
 
 class TenantService:

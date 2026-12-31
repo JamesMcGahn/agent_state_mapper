@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from .name_space import NameSpace
+from ..intra.name_space import NameSpace
 from .tenant import Tenant
 
 

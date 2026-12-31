@@ -6,7 +6,7 @@ if TYPE_CHECKING:
     from .dal import TenantIDEAuditDAL
     from ...db import DBConnect
     from ...cli import CLI
-    from ...models.intra import TenantSelection
+    from ...models.tenant import TenantSelection
 
 from ...models.intra import UserIDEVersion
 

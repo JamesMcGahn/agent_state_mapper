@@ -3,10 +3,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..intra import Tenant
+    from .tenant import Tenant
     from ...enums import INTRAVERSION
     from datetime import datetime
-    from .provider_capture import ProviderCapture
+    from ..provider_capture.provider_capture import ProviderCapture
 
 from dataclasses import dataclass, field
 

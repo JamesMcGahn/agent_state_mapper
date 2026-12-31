@@ -7,7 +7,8 @@ from agent_state_mapper.db import DBConnect
 from agent_state_mapper.enums import PROVIDER_CATEGORY
 from agent_state_mapper.errors.db import DBConnectionError, DBQueryError
 from agent_state_mapper.models.db import DBSettings
-from agent_state_mapper.models.intra import Node, Tenant, TenantSelection
+from agent_state_mapper.models.intra import Node
+from agent_state_mapper.models.tenant import Tenant, TenantSelection
 from agent_state_mapper.models.provider import ProviderConfigurationField
 from agent_state_mapper.services.provider import ProviderQueryWorker, ProviderService
 

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ...cli import CLI
     from ...models.mapping import ProviderMappingResult
-    from ...models.intra import TenantSelection
+    from ...models.tenant import TenantSelection
 
 
 from ..file.sheet_service import SheetService

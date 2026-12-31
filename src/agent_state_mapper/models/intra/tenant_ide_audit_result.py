@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from .tenant import Tenant
+from ..tenant import Tenant
 from .user_ide_version import UserIDEVersion
 
 

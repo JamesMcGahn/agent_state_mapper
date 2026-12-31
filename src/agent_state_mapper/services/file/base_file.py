@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from agent_state_mapper.cli import CLI
-    from ...models.intra import Tenant
+    from ...models.tenant import Tenant
 
 
 from pathlib import Path

@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from ...db import DBConnect
-    from ...models.intra import TenantSelection
+    from ...models.tenant import TenantSelection
     from .query_worker import TenantCleanupAuditQueryWorker
     from ...cli import CLI
 

@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     )
 
 
-from ...models.intra import TenantSelection
+from ...models.tenant import TenantSelection
 
 
 class TenantCleanUpAuditFlow:
