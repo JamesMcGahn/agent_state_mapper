@@ -13,5 +13,6 @@ from dataclasses import dataclass, field
 @dataclass
 class ProviderCaptureReport:
     capture: ProviderCapture
-    configuration: list[ProviderMergedConfigField] = field(default_factory=list)
+    database_retrieved: bool = False
+    merged_configuration: list[ProviderMergedConfigField] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
