@@ -6,8 +6,10 @@ from ..__version__ import __version__
 from ..cli import CLI
 from ..enums.menus import MAIN_RUN_MENU, V10_RUN_MENU, V11_RUN_MENU
 from ..models.intra import NameSpace, Node, Tenant
+from ..models.auth import IntraLogin
 from ..models.provider import Provider
 from pathlib import Path
+from ..enums import INTRAVERSION
 
 
 class Prompts:
@@ -44,6 +46,32 @@ class Prompts:
 
     def enter_client_secret(self) -> str:
         return self.cli.password_input("Enter the Client Secret: ")
+
+    def enter_user_name(self) -> str:
+        return self.cli.text_input("Enter Your Username: ")
+
+    def enter_password(self) -> str:
+        return self.cli.password_input("Enter Your Password: ")
+
+    def prompt_user_username_password(
+        self, tenant: Tenant, intra_version: INTRAVERSION
+    ) -> IntraLogin:
+        username = ""
+        # trunk-ignore(bandit/B105)
+        password = ""
+
+        while not username:
+            username = self.enter_user_name()
+            if username is None:
+                raise KeyboardInterrupt
+            username = username.strip()
+
+        while not password:
+            password = self.enter_password()
+            if password is None:
+                raise KeyboardInterrupt
+
+        return IntraLogin(username, password, tenant.name, intra_version)
 
     def prompt_user_for_node_selection(self, config: list[Node]) -> Node:
         node_list = [Choice(title=node.name, value=node.name) for node in config]
