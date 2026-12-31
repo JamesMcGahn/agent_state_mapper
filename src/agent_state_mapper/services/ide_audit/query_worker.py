@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from ...cli import CLI
     from ...models.tenant import TenantSelection
 
-from ...models.intra import UserIDEVersion
+from ...models.ide_audit import UserIDEVersion
 
 
 class TenantIDEAuditQueryWorker:

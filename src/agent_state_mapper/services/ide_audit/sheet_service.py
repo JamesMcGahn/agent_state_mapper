@@ -3,9 +3,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ...models.intra import UserIDEVersion
+    from ...models.ide_audit import UserIDEVersion, TenantIDEAuditResult
     from ...cli import CLI
-    from ...models.intra import TenantIDEAuditResult
 
 
 from ..file.sheet_service import SheetService

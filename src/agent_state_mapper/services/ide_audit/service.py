@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from .query_worker import TenantIDEAuditQueryWorker
     from ...cli import CLI
 
-from ...models.intra import TenantIDEAuditResult
+from ...models.ide_audit import TenantIDEAuditResult
 from ...models.db import DBSettings
 
 
