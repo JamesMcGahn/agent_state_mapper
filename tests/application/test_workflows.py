@@ -19,6 +19,16 @@ def workbook(offline, name):
     return load_workbook(path)
 
 
+def test_v10_menu_excludes_retired_provider_configs(offline, monkeypatch):
+    def choose(message, choices):
+        assert "PROVIDERS CONFIGS" not in choices
+        assert V10.STATE_MAPPING.value in choices
+        return V10.QUIT.value
+
+    monkeypatch.setattr(offline.app.cli, "select", choose)
+    assert offline.app.prompts.welcome_v10_menu() is V10.QUIT
+
+
 def test_switch_between_versions_retry_and_change_tenant(offline):
     invalid = [("", 3), ("Bad", None), ("Bad", "NaN")]
     for cursor in (offline.cursor, offline.maria_cursor):
@@ -96,49 +106,6 @@ def test_cleanup_and_ide_exports(offline):
         ("10", "y", "cd", "C", "D", "Demo", "2025-03-02 12:10:00")
     ]
     assert offline.cursor.execute.call_args_list[1].args[1] == (42,)
-
-
-def test_provider_json_preserves_types_and_mapping_values(offline):
-    def setting(key, value):
-        return (key, value, None, None, None, None, None, None)
-
-    mapping = "id_define_call_status_agent_state_aux_code"
-    stats = "id_statistics_monitored_key_values"
-    intra = "id_intra_call_tenant_state_mapping_key_values"
-    offline.cursor.fetchall.side_effect = [
-        TENANTS,
-        [ACD],
-        [("w", "Plan", "w", "wfm")],
-        [("i", None, "i", "Internal")],
-        [setting(mapping, "1:Ready:01|"), setting(stats, "1:key:a:b")],
-        [("Sales",), (None,)],
-        [
-            ("enabled", None, None, 0, None, None, None, None),
-            ("count", None, 0, None, None, None, None, None),
-        ],
-        [
-            setting(intra, "1:Busy:Talk"),
-            setting("wfm_interrupt_codes", "01,02"),
-            setting("wfm_interrupt_codes_coach_now", "A,B"),
-            setting("wfm_interrupt_codes_coaching", "C"),
-        ],
-    ]
-    offline.run(*START, V10.PROVIDERS_CONFIGS, V10.QUIT)
-    (path,) = (offline.reports / "Demo").glob("*.json")
-    result = json.loads(path.read_text())
-    assert result["acds"]["East"] == {
-        mapping: [["Ready", "01"]],
-        stats: [["key", "a:b"]],
-        "queues": ["Sales"],
-    }
-    assert result["wfms"]["Plan"]["enabled"] is False
-    assert result["wfms"]["Plan"]["count"] == 0
-    assert result["intra"]["Internal"] == {
-        intra: [["Busy", "Talk"]],
-        "wfm_interrupt_codes": ["01", "02"],
-        "wfm_interrupt_codes_coach_now": ["A", "B"],
-        "wfm_interrupt_codes_coaching": ["C"],
-    }
 
 
 def test_mapping_from_database_rules_and_hourly_elk_windows(offline):
@@ -317,31 +284,6 @@ def test_database_action_failure_allows_retry_in_same_tenant(offline, failure, c
     assert workbook(offline, "ide_versions")["IDE Versions"].max_row == 1
 
 
-def test_optional_provider_settings_and_date_values(offline):
-    from datetime import date, time
-
-    offline.cursor.fetchall.side_effect = [
-        TENANTS,
-        [ACD],
-        [],
-        [("i", "Internal", "i", "IntraCall")],
-        [
-            ("", "skip", None, None, None, None, None, None),
-            ("day", None, None, None, None, None, date(2026, 1, 2), None),
-            ("start", None, None, None, None, None, None, time(9, 10)),
-        ],
-        [],
-        [],
-    ]
-    offline.run(*START, V10.PROVIDERS_CONFIGS, V10.QUIT)
-    (path,) = offline.reports.rglob("*.json")
-    assert json.loads(path.read_text()) == {
-        "acds": {"East": {"day": "2026-01-02", "start": "09:10:00", "queues": []}},
-        "wfms": {},
-        "intra": {"Internal": {}},
-    }
-
-
 def test_unresolved_provider_does_not_block_next_provider(offline, monkeypatch, capsys):
     from agent_state_mapper.errors import UnresolvedProviderError
     from agent_state_mapper.models.elk import StatesResult
@@ -376,20 +318,6 @@ def test_unresolved_provider_does_not_block_next_provider(offline, monkeypatch, 
     _, *rows = workbook(offline, "v11_state_mapping").active.values
     assert {row[0] for row in rows} == {"East"}
     assert any(row[2] == "AgentReady" for row in rows)
-
-
-def test_null_optional_lists_do_not_create_bogus_provider_entries(offline):
-    mapping = "id_statistics_monitored_key_values"
-    codes = "wfm_interrupt_codes"
-    offline.cursor.fetchall.side_effect = [
-        TENANTS, [ACD], [], [("i", "Internal", "i", "IntraCall")],
-        [(mapping, *([None] * 7))], [], [(codes, *([None] * 7))],
-    ]
-    offline.run(*START, V10.PROVIDERS_CONFIGS, V10.QUIT)
-    (path,) = offline.reports.rglob("*.json")
-    output = json.loads(path.read_text())
-    assert output["acds"]["East"][mapping] == []
-    assert output["intra"]["Internal"][codes] is None
 
 
 def test_unobserved_provider_without_rules_does_not_warn_of_rule_loss(offline, monkeypatch):

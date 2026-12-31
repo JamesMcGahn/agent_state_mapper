@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ...db import DBConnect
 
+from datetime import datetime, time
+
 
 class ProviderDAL:
 
@@ -169,15 +171,26 @@ class ProviderDAL:
             return str(row[0])
         return None
 
-    def fetch_provider_config(
-        self, db: DBConnect, tenant_id: int, guid: str
-    ) -> list[tuple[str, str, int, bool, str, float, str, str]]:
+    def fetch_provider_config(self, db: DBConnect, tenant_id: int, guid: str) -> list[
+        tuple[
+            str,
+            str | None,
+            str | None,
+            int | None,
+            bool | None,
+            str | None,
+            float | None,
+            datetime | None,
+            time | None,
+        ]
+    ]:
 
         QUERY = """
         DECLARE @tenant_id INT = ?;
 
         SELECT
             pcp.name,
+            lang.display_name,
             pcv.string_value,
             pcv.int_value,
             pcv.bool_value,
@@ -189,6 +202,8 @@ class ProviderDAL:
         JOIN PROVIDER_CONFIG_PARAMETER pcp WITH (NOLOCK)
             ON pcv.provider_config_parameter_guid =
             pcp.provider_config_parameter_guid
+        LEFT JOIN LANGUAGE_TEXT_IDENTIFIER lang WITH (NOLOCK)
+			ON pcp.name = lang.name
         WHERE
             pcv.provider_instance_guid = ?
 		AND
@@ -204,7 +219,17 @@ class ProviderDAL:
         )
 
         return [
-            (str(row[0]), row[1], row[2], row[3], row[4], row[5], row[6], row[7])
+            (
+                str(row[0]),
+                row[1],
+                row[2],
+                row[3],
+                row[4],
+                row[5],
+                row[6],
+                row[7],
+                row[8],
+            )
             for row in rows
         ]
 

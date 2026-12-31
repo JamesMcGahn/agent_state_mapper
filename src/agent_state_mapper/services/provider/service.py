@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from ...db import DBConnect
@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     from ...models.provider import Provider
 
 from ...models.intra import StateResult
-from ...models.provider import ProviderResult, ProvidersByCategory
+from ...models.provider import ProviderResult, ProviderConfigurationField
 from ...models.db import DBSettings
 from ...enums import PROVIDER_CATEGORY
 
@@ -177,42 +177,9 @@ class ProviderService:
         finally:
             self.db.disconnect()
 
-    def fetch_all_providers(
-        self, tenant_selection: TenantSelection
-    ) -> ProvidersByCategory:
-        tenant = tenant_selection.tenant
-        node = tenant_selection.node
-        db_settings = DBSettings(
-            server=node.db_server,
-            database=node.mt_db,
-            user_name=node.db_user_name,
-            password=node.db_password,
-        )
-        self.db.connect(db_settings)
-        try:
-            self.cli.print_status(f"Querying {tenant.name} for ACDs Providers.")
-            acd_providers = self.worker.acd_providers(self.db, tenant_selection)
-            self.cli.print_status(f"Received {len(acd_providers)} ACDs.")
-
-            self.cli.print_status(f"Querying {tenant.name} for WFM Providers.")
-            wfm_providers = self.worker.wfm_providers(self.db, tenant_selection)
-            self.cli.print_status(f"Received {len(wfm_providers)} WFMs.")
-
-            self.cli.print_status(f"Querying {tenant.name} for Intra Providers.")
-            intra_providers = self.worker.intra_providers(self.db, tenant_selection)
-            self.cli.print_status(f"Received {len(intra_providers)} Intra Providers.")
-
-            return ProvidersByCategory(
-                acd_providers=acd_providers,
-                wfm_providers=wfm_providers,
-                intra_providers=intra_providers,
-            )
-        finally:
-            self.db.disconnect()
-
     def fetch_provider_config(
         self, tenant_selection: TenantSelection, provider: Provider
-    ) -> dict[str, Any]:
+    ) -> list[ProviderConfigurationField]:
         tenant = tenant_selection.tenant
         node = tenant_selection.node
         db_settings = DBSettings(
@@ -242,7 +209,14 @@ class ProviderService:
                 self.cli.print_status(
                     f"Received {len(queues)} queues for {provider.name}."
                 )
-                config["queues"] = queues
+
+                config.append(
+                    ProviderConfigurationField(
+                        db_key="id_manage_acd_queues",
+                        display_name="Manage Queues",
+                        value=queues,
+                    )
+                )
             return config
         finally:
             self.db.disconnect()

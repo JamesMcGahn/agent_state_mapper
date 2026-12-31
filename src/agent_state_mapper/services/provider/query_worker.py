@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .dal import ProviderDAL
@@ -12,10 +12,31 @@ from datetime import date, time
 
 from ...models.intra import State
 from ...enums import PROVIDER_CATEGORY
-from ...models.provider import Provider
+from ...models.provider import (
+    Provider,
+    ProviderConfigurationField,
+    ProviderConfigFieldMapping,
+)
+from dataclasses import replace
 
 
 class ProviderQueryWorker:
+    _MAPPED_CONFIG_KEYS = frozenset(
+        {
+            "id_statistics_monitored_key_values",
+            "id_define_call_status_agent_state_aux_code",
+            "id_intra_call_tenant_state_mapping_key_values",
+            "id_agent_statistics_monitored_key_values",
+        }
+    )
+
+    _LIST_CONFIG_KEYS = frozenset(
+        {
+            "wfm_interrupt_codes",
+            "wfm_interrupt_codes_coach_now",
+            "wfm_interrupt_codes_coaching",
+        }
+    )
 
     def __init__(self, cli: CLI, dal: ProviderDAL):
         self.cli = cli
@@ -152,11 +173,12 @@ class ProviderQueryWorker:
 
     def fetch_provider_config(
         self, db: DBConnect, tenant_selection: TenantSelection, provider_guid: str
-    ) -> dict[str, Any]:
+    ) -> list[ProviderConfigurationField]:
         tenant = tenant_selection.tenant
-        config = {}
+        config = []
         for (
             name,
+            display_name,
             string_value,
             int_value,
             bool_value,
@@ -180,7 +202,13 @@ class ProviderQueryWorker:
 
             if isinstance(value, (date, time)):
                 value = value.isoformat()
-            config[name] = value
+
+            field = ProviderConfigurationField(
+                db_key=name,
+                display_name=display_name,
+                value=value,
+            )
+            config.append(self._parse_configuration_field(field))
         return config
 
     def fetch_acd_queues(
@@ -238,3 +266,40 @@ class ProviderQueryWorker:
             )
 
         return mappings
+
+    def _parse_str_list(self, config_value: str) -> list[str]:
+
+        return [val.strip() for val in config_value.split(",") if val.strip()]
+
+    def _parse_mapped_str_list(
+        self, config_value: str
+    ) -> list[ProviderConfigFieldMapping]:
+        mappings = []
+
+        for entry in config_value.split("|"):
+            if not entry:
+                continue
+
+            _, first_sep, key_and_value = entry.partition(":")
+            key, second_sep, value = key_and_value.partition(":")
+            if not (first_sep == ":" and second_sep == ":" and key):
+                continue
+
+            mappings.append(ProviderConfigFieldMapping(key, value))
+        return mappings
+
+    def _parse_configuration_field(
+        self,
+        field: ProviderConfigurationField,
+    ) -> ProviderConfigurationField:
+        if not isinstance(field.value, str):
+            return field
+
+        if field.db_key in self._MAPPED_CONFIG_KEYS:
+            new_value = self._parse_mapped_str_list(field.value)
+        elif field.db_key in self._LIST_CONFIG_KEYS:
+            new_value = self._parse_str_list(field.value)
+        else:
+            return field
+
+        return replace(field, value=new_value)
