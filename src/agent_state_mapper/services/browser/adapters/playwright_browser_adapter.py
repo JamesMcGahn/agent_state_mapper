@@ -22,6 +22,9 @@ class PlaywrightBrowserAdapter(PlaywrightInteractionAdapter):
     def reload_page(self) -> None:
         self._page.reload()
 
+    def is_closed(self) -> bool:
+        return self._page.is_closed()
+
     def is_current_url(
         self, url_part: str, exact: bool = False, case_sensitive: bool = False
     ) -> bool:

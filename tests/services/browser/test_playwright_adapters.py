@@ -10,7 +10,7 @@ from agent_state_mapper.services.browser.adapters import (
     PlaywrightBrowserAdapter,
     PlaywrightInteractionAdapter,
 )
-from agent_state_mapper.services.browser.ports import InteractionPort
+from agent_state_mapper.services.browser.ports import BrowserPort, InteractionPort
 
 
 @pytest.fixture
@@ -32,6 +32,19 @@ def test_navigation_and_screenshot(page):
     page.reload.assert_called_once()
     page.wait_for_load_state.assert_called_once_with("domcontentloaded", timeout=500)
     page.screenshot.assert_called_once_with(path="config.png")
+
+
+def test_is_closed_matches_browser_port_signature():
+    assert signature(PlaywrightBrowserAdapter.is_closed) == signature(BrowserPort.is_closed)
+
+
+def test_is_closed_tracks_page_closure(page):
+    page.is_closed.side_effect = [False, True]
+    browser = PlaywrightBrowserAdapter(page)
+
+    assert browser.is_closed() is False
+    assert browser.is_closed() is True
+    assert page.is_closed.call_args_list == [call(), call()]
 
 
 def test_capture_registers_filter_before_submit(page):
