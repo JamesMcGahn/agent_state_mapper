@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from ...db import DBConnect
     from ...cli import CLI
 
-from ...models.intra import (
+from ...models.tenant_cleanup_audit import (
     UserFilter,
     TaskFilter,
     CustomAttribute,

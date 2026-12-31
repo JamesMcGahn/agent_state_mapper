@@ -3,15 +3,15 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ...models.intra import (
+    from ...models.tenant_cleanup_audit import (
         TaskFilter,
         UserFilter,
         CustomAttribute,
         PausedRule,
         AssignmentFilter,
+        TenantCleanupAuditResult,
     )
     from ...cli import CLI
-    from ...models.intra import TenantCleanupAuditResult
 
 
 from ..file.sheet_service import SheetService

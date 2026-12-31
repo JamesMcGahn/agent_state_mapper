@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from .query_worker import TenantCleanupAuditQueryWorker
     from ...cli import CLI
 
-from ...models.intra import TenantCleanupAuditResult
+from ...models.tenant_cleanup_audit import TenantCleanupAuditResult
 from ...models.db import DBSettings
 
 
