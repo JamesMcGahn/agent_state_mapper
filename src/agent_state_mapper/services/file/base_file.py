@@ -45,7 +45,7 @@ class BaseFile:
             return (
                 FileUtil.get_app_directory()
                 / "reports"
-                / f"{tenant.name}"
+                / FileUtil.sanitize_filename(tenant.name)
                 / f"report_{file_name}_{timestamp_str}{file_ext}"
             )
 
@@ -63,7 +63,7 @@ class BaseFile:
         return (
             FileUtil.get_app_directory()
             / "reports"
-            / f"{tenant.name}"
+            / FileUtil.sanitize_filename(tenant.name)
             / f"{prefix}_{timestamp_str}"
         )
 
