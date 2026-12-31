@@ -317,3 +317,57 @@ def test_context_propagates_browser_failure_without_reselecting(navigator, provi
         navigator.ensure_provider_context(browser, provider)
 
     browser.frame_select_from_list_and_accept_alert_if_appears.assert_not_called()
+
+
+@pytest.mark.parametrize("already_there", [True, False])
+def test_recovery_reloads_or_navigates_once(navigator, selectors, already_there):
+    browser = Mock(spec=BrowserPort)
+    browser.is_current_url.return_value = already_there
+    browser.is_visible.return_value = False
+    url = "https://tenant.intradiem.com/ManagerConsole/Delivery/Providers.aspx"
+
+    navigator.recover_provider_page("tenant", browser)
+
+    navigation = call.reload_page() if already_there else call.goto(url)
+    assert browser.mock_calls[:3] == [
+        call.is_current_url(url_part=url, exact=True),
+        navigation,
+        call.wait_for_page_ready(),
+    ]
+    assert browser.goto.call_count + browser.reload_page.call_count == 1
+    browser.click.assert_not_called()
+    browser.locator.assert_called_once_with(selectors.providers.category_items)
+    browser.wait_for_locator_visible.assert_called_once_with(
+        browser.locator.return_value.first
+    )
+
+
+def test_recovery_closes_remaining_modal(navigator, selectors):
+    browser = Mock(spec=BrowserPort)
+    browser.is_visible.return_value = True
+    modal = selectors.provider_instance
+
+    navigator.recover_provider_page("tenant", browser)
+
+    browser.click.assert_called_once_with(modal.provider_modal_close_button)
+    browser.wait_hidden.assert_called_once_with(modal.provider_modal_frame)
+    browser.wait_for_locator_visible.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("failure", "modal_open"),
+    [
+        ("reload_page", False),
+        ("wait_for_locator_visible", False),
+        ("click", True),
+        ("wait_hidden", True),
+    ],
+)
+def test_recovery_propagates_browser_failures(navigator, failure, modal_open):
+    browser = Mock(spec=BrowserPort)
+    browser.is_current_url.return_value = True
+    browser.is_visible.return_value = modal_open
+    getattr(browser, failure).side_effect = TimeoutError(failure)
+
+    with pytest.raises(TimeoutError, match=failure):
+        navigator.recover_provider_page("tenant", browser)

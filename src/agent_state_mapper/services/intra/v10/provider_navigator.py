@@ -20,12 +20,16 @@ class ProviderNavigator:
         self._cli = cli
         self._profile_registry = profile_registry
 
-    def navigate_to_providers(self, tenant: str, browser_port: BrowserPort) -> None:
+    def navigate_to_providers(
+        self, tenant: str, browser_port: BrowserPort, force_reload: bool = False
+    ) -> None:
         profile = self._profile_registry.get_profile(INTRAVERSION.V10)
         path = f"https://{tenant}.intradiem.com/{profile.selectors.providers.page_path}"
         if not browser_port.is_current_url(url_part=path, exact=True):
             browser_port.goto(path)
-        # browser_port.reload_page()
+        elif force_reload:
+            browser_port.reload_page()
+
         browser_port.wait_for_page_ready()
 
     def _get_category_title(
@@ -143,7 +147,7 @@ class ProviderNavigator:
             self.verify_selected_instance(browser_port, provider, 2_000)
         except AssertionError:
             self.select_provider_instance(browser_port, frame_port, provider)
-            self.verify_selected_instance(browser_port, provider, 2_000)
+            self.verify_selected_instance(browser_port, provider)
         return frame_port
 
     def is_provider_modal_open(self, browser_port: BrowserPort) -> bool:
@@ -153,3 +157,14 @@ class ProviderNavigator:
             profile.selectors.provider_instance.provider_modal_frame,
             timeout=3_000,
         )
+
+    def recover_provider_page(self, tenant: str, browser_port: BrowserPort) -> None:
+        self.navigate_to_providers(tenant, browser_port, force_reload=True)
+        if self.is_provider_modal_open(browser_port):
+            self.close_provider_form(browser_port)
+
+        profile = self._profile_registry.get_profile(INTRAVERSION.V10)
+        selectors = profile.selectors.providers
+
+        categories = browser_port.locator(selectors.category_items)
+        browser_port.wait_for_locator_visible(categories.first)
